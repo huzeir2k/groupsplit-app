@@ -1,11 +1,14 @@
+import type { OutboxItem } from '../utils/changes';
+
 /**
  * User type - Represents a user in the system
  */
 export interface User {
   id: string; // UUID
-  email: string;
+  email?: string; // Optional: offline members have no account
   name: string;
   avatar_url?: string;
+  is_offline?: boolean; // True for members added by name only (no account)
   created_at: string;
 }
 
@@ -17,6 +20,7 @@ export interface Group {
   name: string;
   currency: string;
   owner_id: string; // Foreign key to User
+  shared?: boolean; // Synced with other phones
   created_at: string;
 }
 
@@ -29,7 +33,12 @@ export interface Membership {
   group_id: string; // Foreign key to Group
   role: 'owner' | 'admin' | 'member';
   joined_at: string;
+  // Shared groups only
+  is_me?: boolean; // This is the signed-in account's own membership
+  claimed?: boolean; // Someone has joined as this person
 }
+
+export type SplitType = 'equal' | 'exact' | 'percent';
 
 /**
  * Expense type - Represents a bill or expense in a group
@@ -39,9 +48,12 @@ export interface Expense {
   group_id: string; // Foreign key to Group
   title: string;
   total_amount: number; // Decimal
-  due_date: string;
+  due_date?: string;
   recurrence?: string | null; // Null for non-recurring, enum for recurring (e.g., 'monthly', 'weekly')
-  created_by: string; // Foreign key to User
+  spent_on: string; // Calendar day of the expense, YYYY-MM-DD
+  paid_by: string; // Foreign key to User - who paid for the expense
+  split_type: SplitType;
+  created_by: string; // Foreign key to User - who entered the expense
   created_at: string;
   metadata?: Record<string, any>; // JSON field for additional data
 }
@@ -53,9 +65,11 @@ export interface Split {
   id: string; // UUID
   expense_id: string; // Foreign key to Expense
   user_id: string; // Foreign key to User
-  share_amount: number; // Decimal - how much they owe
-  paid_amount: number; // Decimal - how much they've paid
-  status: 'owed' | 'paid';
+  share_amount: number; // Decimal - this member's share of the expense
+  percent?: number; // Set when the expense uses a percent split
+  // Legacy fields, no longer used for balance math
+  paid_amount?: number;
+  status?: 'owed' | 'paid';
 }
 
 /**
@@ -64,23 +78,13 @@ export interface Split {
 export interface Transaction {
   id: string; // UUID
   group_id: string; // Foreign key to Group
-  user_id: string; // Foreign key to User
+  user_id: string; // Foreign key to User - who sent the payment
+  to_user_id: string; // Foreign key to User - who received the payment
   amount: number; // Decimal
   payment_provider_id?: string; // For external payment providers
   method: string; // e.g., 'cash', 'bank_transfer', 'card'
   note?: string;
   created_at: string;
-}
-
-/**
- * Settlement type - Periodic settlement/payout record
- */
-export interface Settlement {
-  id: string; // UUID
-  group_id: string; // Foreign key to Group
-  total_amount: number; // Decimal
-  payout_method: string; // e.g., 'split_equally', 'proportional'
-  status: 'pending' | 'completed' | 'failed';
 }
 
 /**
@@ -93,15 +97,11 @@ export interface SettlementDetail {
 }
 
 /**
- * Invite type - Group invite with unique code
+ * Account type - The signed-in account, only needed for shared groups
  */
-export interface Invite {
-  id: string; // UUID
-  group_id: string; // Foreign key to Group
-  code: string; // Unique invite code (6 alphanumeric)
-  created_by: string; // Foreign key to User (who created the invite)
-  created_at: string;
-  expires_at?: string | null; // Optional expiration date
+export interface Account {
+  id: string;
+  email: string;
 }
 
 /**
@@ -111,6 +111,12 @@ export interface AppState {
   // Current user
   currentUser: User | null;
   
+  // Signed-in account, if any
+  account: Account | null;
+
+  // Changes to shared groups that haven't reached the server yet, oldest first
+  outbox: OutboxItem[];
+
   // Current group being worked with
   currentGroupId: string | null;
   
@@ -121,8 +127,6 @@ export interface AppState {
   expenses: Record<string, Expense>;
   splits: Record<string, Split>;
   transactions: Record<string, Transaction>;
-  settlements: Record<string, Settlement>;
-  invites: Record<string, Invite>;
   
   // Loading and error states
   isLoading: boolean;

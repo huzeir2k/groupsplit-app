@@ -1,111 +1,50 @@
-## GroupSplit Project Setup Complete
+# GroupSplit: code guide
 
-### What's Installed
-✅ **NativeWind** - Tailwind CSS for React Native  
-✅ **AsyncStorage** - Local data persistence  
-✅ **React Navigation** - Tab-based navigation (ready to use)  
-✅ **TypeScript** - Full type safety  
-✅ **ESLint** - Code quality  
+## Stack
+Expo SDK 54 · expo-router · React 19 / React Native 0.81 · TypeScript · AsyncStorage · Supabase (optional) · Jest
 
-### Project Structure
+Styling uses `StyleSheet`. Shared colours and styles are in `src/theme.ts`. NativeWind is installed but not used.
+
+## Where things are
 
 ```
-groupsplit-app/
-├── app/                          # Expo Router screens
-│   ├── _layout.tsx              # Root layout with global CSS
-│   └── index.tsx                # Home screen (using TestComponent)
-├── src/
-│   ├── types/
-│   │   └── index.ts             # All TypeScript types (Supabase schema aligned)
-│   ├── services/
-│   │   └── storage.ts           # AsyncStorage service layer
-│   ├── context/
-│   │   └── AppContext.tsx       # Global state management (React Context)
-│   ├── utils/
-│   │   └── calculations.ts      # Utility functions (split calculations, formatting)
-│   └── hooks/                   # Custom React hooks (ready for use)
-├── components/
-│   └── TestComponent.tsx        # Example styled component using NativeWind
-├── global.css                   # Tailwind directives
-├── tailwind.config.js           # Tailwind configuration
-├── postcss.config.js            # PostCSS configuration
-└── package.json                 # Dependencies
+app/                        # expo-router screens
+├── index, onboarding       # First run
+├── (tabs)/                 # Dashboard, Expenses, Add, Members
+├── expense/[id], payment, settle-up
+├── groups, group/[id], profile
+└── account, join           # Shared groups
+
+components/                 # Forms, fields and cards used by the screens
+src/context/AppContext      # State and every action that edits data
+src/context/SyncContext     # Sign-in, and when to sync
+src/services/storage        # Saving on the device
+src/services/sync           # Sending changes and fetching groups
+src/utils/changes           # How an edit is applied, and the outbox
+src/utils/migrate           # Upgrades data saved by older versions
+src/utils/calculations      # Split, balance and settlement math
+supabase/migrations         # Server tables, access rules and functions
+supabase/tests              # Tests for those, run in an in-memory Postgres
 ```
 
-### Key Features Implemented
+## How saving works
+Every edit is a `Change`. `storage.save()` writes it first, one save at a time, and only then does the same change update the screen. If saving fails, the user is told and nothing changes.
 
-**1. TypeScript Types** (`src/types/index.ts`)
-- User, Group, Membership
-- Expense, Split
-- Transaction, Settlement
-- AppState for global state
+Money math uses whole cents (whole yen for JPY). A balance is what someone paid, minus their shares, plus payments sent, minus payments received.
 
-**2. AsyncStorage Service** (`src/services/storage.ts`)
-- CRUD operations for all entities
-- Persistent local storage
-- Easy to migrate to WatermelonDB later
+## How shared groups work
+- The device's storage is always what the screens read, so everything works offline.
+- An edit to a shared group is also added to the **outbox**, in the same write. Sync sends the outbox in order, then downloads every shared group and puts unsent edits back on top.
+- The last edit to reach the server wins. An expense and its splits count as one item, and a delete beats an edit.
+- If the server refuses a change, it stays in the outbox with the reason until the user picks Retry or Discard.
+- "You" can be a different member in each shared group. Use `useMyMemberId()`, not `currentUser.id`.
+- Apps can't write to the tables. They call functions such as `apply_change`, which check access and that shares add up.
 
-**3. State Management** (`src/context/AppContext.tsx`)
-- React Context API reducer pattern
-- Syncs with AsyncStorage automatically
-- All CRUD actions built in
-- Error handling and loading states
+## Turning on shared groups
+1. Create a Supabase project and apply `supabase/migrations/` (`npx supabase link`, then `npx supabase db push`, or paste the file into the SQL editor).
+2. In **Authentication → Email templates**, put `{{ .Token }}` in both the *Magic Link* and *Confirm signup* templates. Otherwise the emails contain a link instead of a code.
+3. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key. Restart Expo with `npx expo start --clear`.
+4. Before real users sign in, connect an email service under **Authentication → SMTP**. The built-in one is only for testing.
 
-**4. Utilities** (`src/utils/calculations.ts`)
-- Equal split calculations
-- Settlement calculations (who owes whom)
-- Currency and date formatting
-- ID generation
-
-**5. Styling** 
-- NativeWind configured with Tailwind CSS
-- TestComponent demonstrates basic Tailwind classes
-- Ready for UI development
-
-### To Test the Setup
-1. Start the dev server: `npm start`
-2. Use web platform for quick testing: `npm start -- --web`
-3. View the TestComponent (styled with Tailwind)
-
-### Next Steps for Development
-
-1. **Create Navigation Structure**
-   - Set up bottom tab navigation in `app/_layout.tsx`
-   - Create screens: Dashboard, Expenses, Members, Settings
-
-2. **Build Screens** (in order)
-   - Onboarding/Setup (create first group & user)
-   - Dashboard (overview, balances)
-   - Add Expense form
-   - Expense history
-   - Members management
-   - Settlement/Payments
-
-3. **Add Features**
-   - Form handling (React Hook Form for complex forms)
-   - Date pickers
-   - Data validation
-   - Error messages & feedback
-
-4. **Later: Supabase Integration**
-   - Set up Supabase project
-   - Migrate AsyncStorage layer to WatermelonDB
-   - Add sync/offline logic
-   - Implement Realtime updates
-
-### Key Paths (for development)
-- **Screens**: `app/` (use file-based routing with Expo Router)
-- **UI Components**: `components/`
-- **Business Logic**: `src/services/` and `src/utils/`
-- **State**: `src/context/`
-- **Types**: `src/types/`
-
-### Important Notes
-- All TypeScript types match the Supabase schema, so migration is seamless
-- AsyncStorage is simple enough for MVP but can be swapped with WatermelonDB later
-- The AppContext useApp hook provides access to all state and actions
-- NativeWind classes work just like web Tailwind (see TestComponent for examples)
-
----
-
-**Ready to build screens!** Start with the onboarding flow or dashboard.
+## Not done yet
+- Recurring expenses (`Expense.recurrence` exists but is unused).

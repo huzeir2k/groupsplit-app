@@ -1,137 +1,76 @@
-import React, { createContext, useContext, useEffect, useReducer } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useReducer } from 'react';
 import { storageService } from '../services/storage';
-import { AppState, Expense, Group, Invite, Membership, Split, Transaction, User } from '../types';
+import { AppState, Expense, Group, Membership, Split, Transaction, User } from '../types';
+import { showAlert } from '../utils/alerts';
+import { generateId } from '../utils/calculations';
+import { applyChange, Change, DataChange, OutboxItem, SavedData } from '../utils/changes';
 
 type Action =
-  | { type: 'SET_CURRENT_USER'; payload: User | null }
-  | { type: 'SET_CURRENT_GROUP'; payload: string | null }
-  | { type: 'SET_LOADING'; payload: boolean }
-  | { type: 'SET_ERROR'; payload: string | null }
-  | { type: 'ADD_GROUP'; payload: Group }
-  | { type: 'UPDATE_GROUP'; payload: Group }
-  | { type: 'ADD_EXPENSE'; payload: Expense }
-  | { type: 'UPDATE_EXPENSE'; payload: Expense }
-  | { type: 'DELETE_EXPENSE'; payload: string }
-  | { type: 'ADD_SPLIT'; payload: Split }
-  | { type: 'UPDATE_SPLIT'; payload: Split }
-  | { type: 'ADD_MEMBERSHIP'; payload: Membership }
-  | { type: 'ADD_TRANSACTION'; payload: Transaction }
-  | { type: 'ADD_INVITE'; payload: Invite }
-  | { type: 'LOAD_ALL_DATA'; payload: Partial<AppState> }
-  | { type: 'CLEAR_DATA' };
+  | { type: 'LOAD_STARTED' }
+  | { type: 'LOADED'; payload: SavedData }
+  | { type: 'LOAD_FAILED'; payload: string }
+  | { type: 'CHANGED'; payload: Change };
 
 const initialState: AppState = {
   currentUser: null,
   currentGroupId: null,
+  account: null,
+  outbox: [],
   users: {},
   groups: {},
   memberships: {},
   expenses: {},
   splits: {},
   transactions: {},
-  settlements: {},
-  invites: {},
-  isLoading: false,
+  isLoading: true,
   error: null,
 };
 
 function appReducer(state: AppState, action: Action): AppState {
   switch (action.type) {
-    case 'SET_CURRENT_USER':
-      return { ...state, currentUser: action.payload };
-    case 'SET_CURRENT_GROUP':
-      return { ...state, currentGroupId: action.payload };
-    case 'SET_LOADING':
-      return { ...state, isLoading: action.payload };
-    case 'SET_ERROR':
-      return { ...state, error: action.payload };
-    case 'ADD_GROUP':
-      return {
-        ...state,
-        groups: { ...state.groups, [action.payload.id]: action.payload },
-      };
-    case 'UPDATE_GROUP':
-      return {
-        ...state,
-        groups: { ...state.groups, [action.payload.id]: action.payload },
-      };
-    case 'ADD_EXPENSE':
-      return {
-        ...state,
-        expenses: { ...state.expenses, [action.payload.id]: action.payload },
-      };
-    case 'UPDATE_EXPENSE':
-      return {
-        ...state,
-        expenses: { ...state.expenses, [action.payload.id]: action.payload },
-      };
-    case 'DELETE_EXPENSE':
-      return {
-        ...state,
-        expenses: Object.fromEntries(
-          Object.entries(state.expenses).filter(([id]) => id !== action.payload)
-        ),
-      };
-    case 'ADD_SPLIT':
-      return {
-        ...state,
-        splits: { ...state.splits, [action.payload.id]: action.payload },
-      };
-    case 'UPDATE_SPLIT':
-      return {
-        ...state,
-        splits: { ...state.splits, [action.payload.id]: action.payload },
-      };
-    case 'ADD_MEMBERSHIP':
-      return {
-        ...state,
-        memberships: { ...state.memberships, [action.payload.id]: action.payload },
-      };
-    case 'ADD_TRANSACTION':
-      return {
-        ...state,
-        transactions: { ...state.transactions, [action.payload.id]: action.payload },
-      };
-    case 'ADD_INVITE':
-      return {
-        ...state,
-        invites: { ...state.invites, [action.payload.id]: action.payload },
-      };
-    case 'LOAD_ALL_DATA':
-      return { ...state, ...action.payload };
-    case 'CLEAR_DATA':
-      return initialState;
+    case 'LOAD_STARTED':
+      return { ...state, isLoading: true, error: null };
+    case 'LOADED':
+      return { ...state, ...action.payload, isLoading: false, error: null };
+    case 'LOAD_FAILED':
+      return { ...state, isLoading: false, error: action.payload };
+    case 'CHANGED':
+      return applyChange(state, action.payload);
     default:
       return state;
   }
 }
 
+/**
+ * Every save resolves to true, or to false after telling the user it failed.
+ * The screen state only changes once the save has succeeded.
+ */
 interface AppContextType {
   state: AppState;
-  dispatch: React.Dispatch<Action>;
-  // User actions
-  setCurrentUser: (user: User | null) => Promise<void>;
-  saveUser: (user: User) => Promise<void>;
-  // Group actions
-  setCurrentGroup: (groupId: string | null) => Promise<void>;
-  addGroup: (group: Group) => Promise<void>;
-  updateGroup: (group: Group) => Promise<void>;
-  // Expense actions
-  addExpense: (expense: Expense) => Promise<void>;
-  updateExpense: (expense: Expense) => Promise<void>;
-  deleteExpense: (expenseId: string) => Promise<void>;
-  // Split actions
-  addSplit: (split: Split) => Promise<void>;
-  updateSplit: (split: Split) => Promise<void>;
-  // Membership actions
-  addMembership: (membership: Membership) => Promise<void>;
-  // Transaction actions
-  addTransaction: (transaction: Transaction) => Promise<void>;
-  // Invite actions
-  addInvite: (invite: Invite) => Promise<void>;
-  // Data loading
   loadAllData: () => Promise<void>;
-  clearAllData: () => Promise<void>;
+  /** For the sync code: apply a change and throw, rather than alert, if saving fails */
+  applyQuietly: (change: Change) => Promise<void>;
+  /** Create or update the person using this device */
+  saveCurrentUser: (user: User) => Promise<boolean>;
+  setCurrentGroup: (groupId: string) => Promise<boolean>;
+  /** Create a group and switch to it */
+  createGroup: (group: Group, ownerMembership: Membership) => Promise<boolean>;
+  updateGroup: (group: Group) => Promise<boolean>;
+  /** Delete a group with all its data, then switch to `nextGroupId` */
+  deleteGroup: (groupId: string, nextGroupId: string | null) => Promise<boolean>;
+  addMember: (user: User, membership: Membership) => Promise<boolean>;
+  removeMembership: (membershipId: string) => Promise<boolean>;
+  saveExpenseWithSplits: (expense: Expense, splits: Split[]) => Promise<boolean>;
+  deleteExpense: (expenseId: string) => Promise<boolean>;
+  addTransaction: (transaction: Transaction) => Promise<boolean>;
+  deleteTransaction: (transactionId: string) => Promise<boolean>;
+  /** Turn a local group into a shared one. It is uploaded by the next sync. */
+  shareGroup: (groupId: string) => Promise<boolean>;
+}
+
+/** What other people in a shared group may see. Leaves out the email address. */
+function publicUser({ id, name, is_offline, created_at }: User): User {
+  return { id, name, is_offline, created_at };
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -139,142 +78,120 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Load all data on mount
-  useEffect(() => {
-    loadAllData();
+  const loadAllData = useCallback(async () => {
+    dispatch({ type: 'LOAD_STARTED' });
+    try {
+      dispatch({ type: 'LOADED', payload: await storageService.load() });
+    } catch (error) {
+      console.warn('Loading saved data failed', error);
+      dispatch({ type: 'LOAD_FAILED', payload: (error as Error).message });
+    }
   }, []);
 
-  const loadAllData = async () => {
-    dispatch({ type: 'SET_LOADING', payload: true });
+  useEffect(() => {
+    loadAllData();
+  }, [loadAllData]);
+
+  const applyQuietly = useCallback(async (change: Change) => {
+    await storageService.save(change);
+    dispatch({ type: 'CHANGED', payload: change });
+  }, []);
+
+  const save = async (change: Change): Promise<boolean> => {
     try {
-      const [currentUser, currentGroupId, users, groups, memberships, expenses, splits, transactions, settlements, invites] = await Promise.all([
-        storageService.getCurrentUser(),
-        storageService.getCurrentGroup(),
-        storageService.getAllUsers(),
-        storageService.getAllGroups(),
-        storageService.getAllMemberships(),
-        storageService.getAllExpenses(),
-        storageService.getAllSplits(),
-        storageService.getAllTransactions(),
-        storageService.getAllSettlements(),
-        storageService.getAllInvites(),
-      ]);
-      dispatch({
-        type: 'LOAD_ALL_DATA',
-        payload: {
-          currentUser,
-          currentGroupId,
-          users,
-          groups,
-          memberships,
-          expenses,
-          splits,
-          transactions,
-          settlements,
-          invites,
-        },
-      });
+      await applyQuietly(change);
+      return true;
     } catch (error) {
-      dispatch({ type: 'SET_ERROR', payload: (error as Error).message });
-    } finally {
-      dispatch({ type: 'SET_LOADING', payload: false });
+      console.warn('Saving failed', error);
+      showAlert("Couldn't save", 'Your change was not saved. Please try again.');
+      return false;
     }
   };
 
-  const setCurrentUser = async (user: User | null) => {
-    dispatch({ type: 'SET_CURRENT_USER', payload: user });
-    await storageService.setCurrentUser(user);
+  const outboxItem = (groupId: string, change: DataChange): OutboxItem => ({
+    id: generateId(),
+    groupId,
+    change,
+  });
+
+  /** Save an edit and, if the group is shared, queue it for the server in the same write */
+  const saveInGroup = (groupId: string | undefined, change: DataChange) =>
+    save({ ...change, queue: groupId ? [outboxItem(groupId, change)] : [] });
+
+  const saveCurrentUser = (user: User) => {
+    // In a group joined by invite, you can be listed under a different user ID
+    const mine = Object.values(state.memberships).filter(
+      m => m.is_me && state.groups[m.group_id]?.shared && state.users[m.user_id]
+    );
+    const renamed = mine.map(m => ({ ...publicUser(state.users[m.user_id]), name: user.name }));
+    return save({
+      currentUser: user,
+      put: { users: [...renamed, user] },
+      queue: mine.map((m, i) => outboxItem(m.group_id, { put: { users: [renamed[i]] } })),
+    });
   };
 
-  const saveUser = async (user: User) => {
-    await storageService.saveUser(user);
+  const shareGroup = (groupId: string) => {
+    const inGroup = <T extends { group_id: string }>(items: Record<string, T>) =>
+      Object.values(items).filter(item => item.group_id === groupId);
+    const memberships = inGroup(state.memberships).map(m =>
+      m.user_id === state.currentUser?.id ? { ...m, is_me: true, claimed: true } : m
+    );
+    const expenses = inGroup(state.expenses);
+    const expenseIds = new Set(expenses.map(e => e.id));
+    return saveInGroup(groupId, {
+      clearSplitsOf: [...expenseIds],
+      put: {
+        groups: [{ ...state.groups[groupId], shared: true }],
+        users: memberships.map(m => publicUser(state.users[m.user_id])),
+        memberships,
+        expenses,
+        splits: Object.values(state.splits).filter(s => expenseIds.has(s.expense_id)),
+        transactions: inGroup(state.transactions),
+      },
+    });
   };
 
-  const setCurrentGroup = async (groupId: string | null) => {
-    dispatch({ type: 'SET_CURRENT_GROUP', payload: groupId });
-    await storageService.setCurrentGroup(groupId);
+  const value: AppContextType = {
+    state,
+    loadAllData,
+    applyQuietly,
+    saveCurrentUser,
+    shareGroup,
+    setCurrentGroup: groupId => save({ currentGroupId: groupId }),
+    createGroup: (group, ownerMembership) =>
+      save({
+        put: { groups: [group], memberships: [ownerMembership] },
+        currentGroupId: group.id,
+      }),
+    updateGroup: group => saveInGroup(group.id, { put: { groups: [group] } }),
+    deleteGroup: (groupId, nextGroupId) =>
+      save({ deleteGroup: groupId, currentGroupId: nextGroupId }),
+    addMember: (user, membership) =>
+      saveInGroup(membership.group_id, { put: { users: [user], memberships: [membership] } }),
+    removeMembership: membershipId =>
+      saveInGroup(state.memberships[membershipId]?.group_id, {
+        remove: { memberships: [membershipId] },
+      }),
+    saveExpenseWithSplits: (expense, splits) =>
+      saveInGroup(expense.group_id, {
+        clearSplitsOf: [expense.id],
+        put: { expenses: [expense], splits },
+      }),
+    deleteExpense: expenseId =>
+      saveInGroup(state.expenses[expenseId]?.group_id, {
+        clearSplitsOf: [expenseId],
+        remove: { expenses: [expenseId] },
+      }),
+    addTransaction: transaction =>
+      saveInGroup(transaction.group_id, { put: { transactions: [transaction] } }),
+    deleteTransaction: transactionId =>
+      saveInGroup(state.transactions[transactionId]?.group_id, {
+        remove: { transactions: [transactionId] },
+      }),
   };
 
-  const addGroup = async (group: Group) => {
-    dispatch({ type: 'ADD_GROUP', payload: group });
-    await storageService.saveGroup(group);
-  };
-
-  const updateGroup = async (group: Group) => {
-    dispatch({ type: 'UPDATE_GROUP', payload: group });
-    await storageService.saveGroup(group);
-  };
-
-  const addExpense = async (expense: Expense) => {
-    dispatch({ type: 'ADD_EXPENSE', payload: expense });
-    await storageService.saveExpense(expense);
-  };
-
-  const updateExpense = async (expense: Expense) => {
-    dispatch({ type: 'UPDATE_EXPENSE', payload: expense });
-    await storageService.saveExpense(expense);
-  };
-
-  const deleteExpense = async (expenseId: string) => {
-    dispatch({ type: 'DELETE_EXPENSE', payload: expenseId });
-    await storageService.removeFromCollection('@groupsplit/expenses', expenseId);
-  };
-
-  const addSplit = async (split: Split) => {
-    dispatch({ type: 'ADD_SPLIT', payload: split });
-    await storageService.saveSplit(split);
-  };
-
-  const updateSplit = async (split: Split) => {
-    dispatch({ type: 'UPDATE_SPLIT', payload: split });
-    await storageService.saveSplit(split);
-  };
-
-  const addMembership = async (membership: Membership) => {
-    dispatch({ type: 'ADD_MEMBERSHIP', payload: membership });
-    await storageService.saveMembership(membership);
-  };
-
-  const addTransaction = async (transaction: Transaction) => {
-    dispatch({ type: 'ADD_TRANSACTION', payload: transaction });
-    await storageService.saveTransaction(transaction);
-  };
-
-  const addInvite = async (invite: Invite) => {
-    dispatch({ type: 'ADD_INVITE', payload: invite });
-    await storageService.saveInvite(invite);
-  };
-
-  const clearAllData = async () => {
-    dispatch({ type: 'CLEAR_DATA' });
-    await storageService.clearAllData();
-  };
-
-  return (
-    <AppContext.Provider
-      value={{
-        state,
-        dispatch,
-        setCurrentUser,
-        saveUser,
-        setCurrentGroup,
-        addGroup,
-        updateGroup,
-        addExpense,
-        updateExpense,
-        deleteExpense,
-        addSplit,
-        updateSplit,
-        addMembership,
-        addTransaction,
-        addInvite,
-        loadAllData,
-        clearAllData,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
-  );
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export function useApp(): AppContextType {

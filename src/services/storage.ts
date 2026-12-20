@@ -1,166 +1,84 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Expense, Group, Invite, Membership, Settlement, Split, Transaction, User } from '../types';
+import { applyChange, Change, CollectionName, COLLECTIONS, SavedData } from '../utils/changes';
+import { migrateData } from '../utils/migrate';
 
-const KEYS = {
-  CURRENT_USER: '@groupsplit/current_user',
-  CURRENT_GROUP: '@groupsplit/current_group',
-  USERS: '@groupsplit/users',
-  GROUPS: '@groupsplit/groups',
-  MEMBERSHIPS: '@groupsplit/memberships',
-  EXPENSES: '@groupsplit/expenses',
-  SPLITS: '@groupsplit/splits',
-  TRANSACTIONS: '@groupsplit/transactions',
-  SETTLEMENTS: '@groupsplit/settlements',
-  INVITES: '@groupsplit/invites',
-};
+const CURRENT_USER = '@groupsplit/current_user';
+const CURRENT_GROUP = '@groupsplit/current_group';
+const ACCOUNT = '@groupsplit/account';
+const OUTBOX = '@groupsplit/outbox';
+const keyOf = (name: CollectionName) => `@groupsplit/${name}`;
 
 /**
- * Storage service for managing app data persistence
+ * Every save reads, edits and rewrites whole collections, so saves run one at a
+ * time. Otherwise two quick saves would each write back a copy without the other.
  */
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function readAll(): Promise<SavedData> {
+  const rows = await AsyncStorage.multiGet([
+    CURRENT_USER,
+    CURRENT_GROUP,
+    ACCOUNT,
+    OUTBOX,
+    ...COLLECTIONS.map(keyOf),
+  ]);
+  const raw = Object.fromEntries(rows);
+  const data = {
+    currentUser: raw[CURRENT_USER] ? JSON.parse(raw[CURRENT_USER]) : null,
+    currentGroupId: raw[CURRENT_GROUP] ?? null,
+    account: raw[ACCOUNT] ? JSON.parse(raw[ACCOUNT]) : null,
+    outbox: raw[OUTBOX] ? JSON.parse(raw[OUTBOX]) : [],
+  } as SavedData;
+  COLLECTIONS.forEach(name => {
+    const value = raw[keyOf(name)];
+    data[name] = value ? JSON.parse(value) : {};
+  });
+  return data;
+}
+
+/** Write only what differs, in a single multiSet. */
+async function writeDiff(before: SavedData, after: SavedData) {
+  const rows: [string, string][] = [];
+  COLLECTIONS.forEach(name => {
+    if (after[name] !== before[name]) rows.push([keyOf(name), JSON.stringify(after[name])]);
+  });
+  if (after.account !== before.account) rows.push([ACCOUNT, JSON.stringify(after.account)]);
+  if (after.outbox !== before.outbox) rows.push([OUTBOX, JSON.stringify(after.outbox)]);
+  if (after.currentUser && after.currentUser !== before.currentUser) {
+    rows.push([CURRENT_USER, JSON.stringify(after.currentUser)]);
+  }
+  if (after.currentGroupId && after.currentGroupId !== before.currentGroupId) {
+    rows.push([CURRENT_GROUP, after.currentGroupId]);
+  }
+  if (rows.length > 0) await AsyncStorage.multiSet(rows);
+  if (!after.currentGroupId && before.currentGroupId) await AsyncStorage.removeItem(CURRENT_GROUP);
+}
+
 export const storageService = {
-  // User operations
-  async setCurrentUser(user: User | null) {
-    if (!user) {
-      await AsyncStorage.removeItem(KEYS.CURRENT_USER);
-    } else {
-      await AsyncStorage.setItem(KEYS.CURRENT_USER, JSON.stringify(user));
-    }
+  /** Load everything, upgrading and re-saving data from older versions. */
+  load(): Promise<SavedData> {
+    return enqueue(async () => {
+      const saved = await readAll();
+      const data = migrateData(saved);
+      if (data !== saved) await writeDiff(saved, data);
+      return data;
+    });
   },
 
-  async getCurrentUser(): Promise<User | null> {
-    const data = await AsyncStorage.getItem(KEYS.CURRENT_USER);
-    return data ? JSON.parse(data) : null;
+  read(): Promise<SavedData> {
+    return enqueue(readAll);
   },
 
-  // Group operations
-  async setCurrentGroup(groupId: string | null) {
-    if (!groupId) {
-      await AsyncStorage.removeItem(KEYS.CURRENT_GROUP);
-    } else {
-      await AsyncStorage.setItem(KEYS.CURRENT_GROUP, groupId);
-    }
-  },
-
-  async getCurrentGroup(): Promise<string | null> {
-    return await AsyncStorage.getItem(KEYS.CURRENT_GROUP);
-  },
-
-  // Generic operations for collections
-  async getCollectionData<T>(key: string): Promise<Record<string, T>> {
-    const data = await AsyncStorage.getItem(key);
-    return data ? JSON.parse(data) : {};
-  },
-
-  async setCollectionData<T>(key: string, data: Record<string, T>) {
-    await AsyncStorage.setItem(key, JSON.stringify(data));
-  },
-
-  async addToCollection<T extends { id: string }>(key: string, item: T) {
-    const collection = await this.getCollectionData<T>(key);
-    collection[item.id] = item;
-    await this.setCollectionData(key, collection);
-  },
-
-  async updateInCollection<T extends { id: string }>(key: string, item: T) {
-    const collection = await this.getCollectionData<T>(key);
-    collection[item.id] = item;
-    await this.setCollectionData(key, collection);
-  },
-
-  async removeFromCollection(key: string, id: string) {
-    const collection = await this.getCollectionData(key);
-    delete collection[id];
-    await this.setCollectionData(key, collection);
-  },
-
-  async getFromCollection<T>(key: string, id: string): Promise<T | null> {
-    const collection = await this.getCollectionData<T>(key);
-    return collection[id] || null;
-  },
-
-  // Specific collection operations
-  async getAllUsers(): Promise<Record<string, User>> {
-    return this.getCollectionData(KEYS.USERS);
-  },
-
-  async saveUser(user: User) {
-    return this.addToCollection(KEYS.USERS, user);
-  },
-
-  async getAllGroups(): Promise<Record<string, Group>> {
-    return this.getCollectionData(KEYS.GROUPS);
-  },
-
-  async saveGroup(group: Group) {
-    return this.addToCollection(KEYS.GROUPS, group);
-  },
-
-  async getAllMemberships(): Promise<Record<string, Membership>> {
-    return this.getCollectionData(KEYS.MEMBERSHIPS);
-  },
-
-  async saveMembership(membership: Membership) {
-    return this.addToCollection(KEYS.MEMBERSHIPS, membership);
-  },
-
-  async getAllExpenses(): Promise<Record<string, Expense>> {
-    return this.getCollectionData(KEYS.EXPENSES);
-  },
-
-  async saveExpense(expense: Expense) {
-    return this.addToCollection(KEYS.EXPENSES, expense);
-  },
-
-  async getAllSplits(): Promise<Record<string, Split>> {
-    return this.getCollectionData(KEYS.SPLITS);
-  },
-
-  async saveSplit(split: Split) {
-    return this.addToCollection(KEYS.SPLITS, split);
-  },
-
-  async getAllTransactions(): Promise<Record<string, Transaction>> {
-    return this.getCollectionData(KEYS.TRANSACTIONS);
-  },
-
-  async saveTransaction(transaction: Transaction) {
-    return this.addToCollection(KEYS.TRANSACTIONS, transaction);
-  },
-
-  async getAllSettlements(): Promise<Record<string, Settlement>> {
-    return this.getCollectionData(KEYS.SETTLEMENTS);
-  },
-
-  async saveSettlement(settlement: Settlement) {
-    return this.addToCollection(KEYS.SETTLEMENTS, settlement);
-  },
-
-  // Invite operations
-  async getAllInvites(): Promise<Record<string, Invite>> {
-    return this.getCollectionData(KEYS.INVITES);
-  },
-
-  async saveInvite(invite: Invite) {
-    return this.addToCollection(KEYS.INVITES, invite);
-  },
-
-  async getInviteByCode(code: string): Promise<Invite | null> {
-    const invites = await this.getAllInvites();
-    for (const invite of Object.values(invites)) {
-      if (invite.code === code) {
-        return invite;
-      }
-    }
-    return null;
-  },
-
-  async getInvitesByGroup(groupId: string): Promise<Invite[]> {
-    const invites = await this.getAllInvites();
-    return Object.values(invites).filter(inv => inv.group_id === groupId);
-  },
-
-  // Clear all data (useful for logout or reset)
-  async clearAllData() {
-    await AsyncStorage.multiRemove(Object.values(KEYS));
+  save(change: Change): Promise<void> {
+    return enqueue(async () => {
+      const before = await readAll();
+      await writeDiff(before, applyChange(before, change));
+    });
   },
 };

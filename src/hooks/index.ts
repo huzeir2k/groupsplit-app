@@ -1,3 +1,15 @@
 export { useApp } from '../context/AppContext';
-export { useAppState, useCurrentGroup, useCurrentUser, useGroupExpenses, useGroupMembers, useUserGroups } from './useApp';
-
+export { useSync } from '../context/SyncContext';
+export {
+  useCurrentGroup,
+  useCurrentUser,
+  useExpenseSplits,
+  useGroupBalances,
+  useGroupExpenses,
+  useGroupMembers,
+  useGroupMemberships,
+  useGroupTransactions,
+  useMyMemberId,
+  useUserGroups,
+  useUserName,
+} from './useApp';
