@@ -3,8 +3,10 @@ import { applyChange, SavedData } from '../changes';
 it('deleteGroup removes everything in the group and nothing else', () => {
   const at = '2026-01-01T00:00:00.000Z';
   const data = {
-    currentUser: null,
+    currentUser: { id: 'me' },
     currentGroupId: 'g1',
+    account: null,
+    outbox: [],
     users: { me: { id: 'me' }, sam: { id: 'sam', is_offline: true }, jo: { id: 'jo', is_offline: true } },
     groups: { g1: { id: 'g1' }, g2: { id: 'g2' } },
     memberships: {

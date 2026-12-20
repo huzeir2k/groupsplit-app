@@ -6,7 +6,8 @@ Split shared expenses with housemates, trips or any group. Add the people you sh
 - Live balances per member and suggested payments to settle up
 - Record payments, edit or delete expenses
 - Multiple groups, each with its own currency
-- Works offline. Data is stored on the device, and other members don't need the app
+- Works offline, with no account. Other members don't need the app
+- Optionally share a group, so everyone can edit it from their own phone (needs a Supabase project, see [SETUP.md](SETUP.md))
 
 ## Run it
 
@@ -18,7 +19,8 @@ npx expo start        # then press a (Android), i (iOS) or w (web)
 ## Test
 
 ```bash
-npm test              # unit tests for the split/balance math
+npm test              # unit tests
+npm run test:db       # server rules, in an in-memory Postgres
 npx tsc --noEmit      # type-check
 npm run lint
 ```

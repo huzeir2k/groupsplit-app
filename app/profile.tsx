@@ -29,7 +29,7 @@ export default function ProfileScreen() {
         <Text style={common.label}>Your Name</Text>
         <TextInput
           style={common.input}
-          placeholder="Your name"
+          placeholder="Your name" maxLength={100}
           placeholderTextColor={colors.textFaint}
           value={name}
           onChangeText={setName}

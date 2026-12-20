@@ -95,6 +95,11 @@ export const common = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  link: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
   secondaryButton: {
     paddingVertical: 12,
     borderRadius: 8,

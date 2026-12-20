@@ -4,6 +4,8 @@ import { migrateData } from '../utils/migrate';
 
 const CURRENT_USER = '@groupsplit/current_user';
 const CURRENT_GROUP = '@groupsplit/current_group';
+const ACCOUNT = '@groupsplit/account';
+const OUTBOX = '@groupsplit/outbox';
 const keyOf = (name: CollectionName) => `@groupsplit/${name}`;
 
 /**
@@ -19,11 +21,19 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function readAll(): Promise<SavedData> {
-  const rows = await AsyncStorage.multiGet([CURRENT_USER, CURRENT_GROUP, ...COLLECTIONS.map(keyOf)]);
+  const rows = await AsyncStorage.multiGet([
+    CURRENT_USER,
+    CURRENT_GROUP,
+    ACCOUNT,
+    OUTBOX,
+    ...COLLECTIONS.map(keyOf),
+  ]);
   const raw = Object.fromEntries(rows);
   const data = {
     currentUser: raw[CURRENT_USER] ? JSON.parse(raw[CURRENT_USER]) : null,
     currentGroupId: raw[CURRENT_GROUP] ?? null,
+    account: raw[ACCOUNT] ? JSON.parse(raw[ACCOUNT]) : null,
+    outbox: raw[OUTBOX] ? JSON.parse(raw[OUTBOX]) : [],
   } as SavedData;
   COLLECTIONS.forEach(name => {
     const value = raw[keyOf(name)];
@@ -38,6 +48,8 @@ async function writeDiff(before: SavedData, after: SavedData) {
   COLLECTIONS.forEach(name => {
     if (after[name] !== before[name]) rows.push([keyOf(name), JSON.stringify(after[name])]);
   });
+  if (after.account !== before.account) rows.push([ACCOUNT, JSON.stringify(after.account)]);
+  if (after.outbox !== before.outbox) rows.push([OUTBOX, JSON.stringify(after.outbox)]);
   if (after.currentUser && after.currentUser !== before.currentUser) {
     rows.push([CURRENT_USER, JSON.stringify(after.currentUser)]);
   }
@@ -57,6 +69,10 @@ export const storageService = {
       if (data !== saved) await writeDiff(saved, data);
       return data;
     });
+  },
+
+  read(): Promise<SavedData> {
+    return enqueue(readAll);
   },
 
   save(change: Change): Promise<void> {

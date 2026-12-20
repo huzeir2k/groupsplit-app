@@ -43,9 +43,9 @@ export default function AddExpenseScreen() {
             </TouchableOpacity>
           </View>
         )}
-        {/* Remount the form when the group or its members change so defaults stay correct */}
+        {/* Start afresh when the group changes */}
         <ExpenseForm
-          key={`${group.id}:${members.map(m => m.id).join(',')}`}
+          key={group.id}
           group={group}
           members={members}
           submitLabel="Add Expense"

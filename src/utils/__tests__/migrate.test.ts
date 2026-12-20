@@ -13,6 +13,8 @@ function savedData(currency: string, overrides: Partial<SavedData> = {}): SavedD
   return {
     currentUser: me,
     currentGroupId: 'g',
+    account: null,
+    outbox: [],
     users: { me, sam: { ...me, id: 'sam' }, jo: { ...me, id: 'jo' } },
     groups: { g: { id: 'g', name: 'Flat', currency, owner_id: 'me', created_at: at } },
     memberships: { 'm-me': membership('me'), 'm-sam': membership('sam'), 'm-jo': membership('jo') },

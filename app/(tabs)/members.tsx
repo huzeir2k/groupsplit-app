@@ -1,5 +1,6 @@
 import FormScreen from '@/components/FormScreen';
 import ScreenHeader from '@/components/ScreenHeader';
+import ShareGroup from '@/components/ShareGroup';
 import {
   useApp,
   useCurrentGroup,
@@ -7,7 +8,10 @@ import {
   useGroupMembers,
   useGroupMemberships,
   useGroupTransactions,
+  useMyMemberId,
+  useSync,
 } from '@/src/hooks';
+import { callServer } from '@/src/services/supabase';
 import { colors, common } from '@/src/theme';
 import { Membership, User } from '@/src/types';
 import { generateId } from '@/src/utils/calculations';
@@ -23,10 +27,13 @@ export default function MembersScreen() {
   const memberships = useGroupMemberships();
   const expenses = useGroupExpenses();
   const transactions = useGroupTransactions();
+  const { available, syncNow } = useSync();
+  const myId = useMyMemberId();
   const currentUser = state.currentUser;
 
   const [newName, setNewName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [accessRemovals, setAccessRemovals] = useState(0);
 
   if (!group || !currentUser) {
     return (
@@ -86,6 +93,27 @@ export default function MembersScreen() {
     );
   };
 
+  const iAmOwner = !!myId && group.owner_id === myId;
+
+  const handleRemoveAccess = (member: User) =>
+    confirmAction(
+      'Remove access?',
+      `${member.name} will no longer see or change this group, and the current invite code stops working. Their name and expenses stay.`,
+      'Remove access',
+      async () => {
+        const reply = await callServer('remove_access', { p_group_id: group.id, p_user_id: member.id });
+        if (reply.kind === 'ok') {
+          setAccessRemovals(n => n + 1);
+          await syncNow();
+        } else {
+          showAlert(
+            "Couldn't remove access",
+            reply.kind === 'refused' ? reply.message : 'Check your connection and try again.'
+          );
+        }
+      }
+    );
+
   return (
     <View style={common.screen}>
       <ScreenHeader title="Members" subtitle={`${members.length} in ${group.name}`} />
@@ -93,7 +121,8 @@ export default function MembersScreen() {
       <FormScreen>
         <View style={common.card}>
           {members.map((member, index) => {
-            const isMe = member.id === currentUser.id;
+            const isMe = member.id === myId;
+            const usesApp = !!group.shared && !isMe && !member.is_offline;
             return (
               <View key={member.id} style={[common.row, index === members.length - 1 && common.rowLast]}>
                 <View style={styles.avatar}>
@@ -104,8 +133,10 @@ export default function MembersScreen() {
                     {member.name}
                     {isMe ? ' (you)' : ''}
                   </Text>
-                  {member.email ? (
-                    <Text style={common.rowSubtitle}>{member.email}</Text>
+                  {isMe && (state.account?.email ?? currentUser.email) ? (
+                    <Text style={common.rowSubtitle}>{state.account?.email ?? currentUser.email}</Text>
+                  ) : usesApp ? (
+                    <Text style={common.rowSubtitle}>Uses the app</Text>
                   ) : member.is_offline ? (
                     <Text style={common.rowSubtitle}>Added by name</Text>
                   ) : null}
@@ -113,6 +144,11 @@ export default function MembersScreen() {
                 {isMe && (
                   <TouchableOpacity onPress={() => router.push('/profile')} hitSlop={10}>
                     <Text style={styles.editText}>Edit</Text>
+                  </TouchableOpacity>
+                )}
+                {usesApp && iAmOwner && (
+                  <TouchableOpacity onPress={() => handleRemoveAccess(member)} hitSlop={10}>
+                    <Text style={styles.removeText}>Remove access</Text>
                   </TouchableOpacity>
                 )}
                 {!isMe && member.is_offline && (
@@ -132,7 +168,7 @@ export default function MembersScreen() {
         <View style={styles.addRow}>
           <TextInput
             style={[common.input, { flex: 1, minWidth: 0 }]}
-            placeholder="Name"
+            placeholder="Name" maxLength={100}
             placeholderTextColor={colors.textFaint}
             value={newName}
             onChangeText={setNewName}
@@ -148,6 +184,15 @@ export default function MembersScreen() {
             <Text style={common.buttonText}>Add</Text>
           </TouchableOpacity>
         </View>
+        {/* Removing access cancels the code, so stop showing it */}
+        <ShareGroup key={`${group.id}:${accessRemovals}`} group={group} />
+        {available && (
+          <TouchableOpacity style={{ marginTop: 24 }} onPress={() => router.push('/account')}>
+            <Text style={common.link}>
+              {state.account ? `Account: ${state.account.email}` : 'Sign in to share groups'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </FormScreen>
     </View>
   );

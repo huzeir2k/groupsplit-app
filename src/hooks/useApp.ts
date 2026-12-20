@@ -101,12 +101,24 @@ export function useGroupBalances(): Record<string, number> {
 }
 
 /**
+ * Hook to get which member you are in a group (default: current group). In a shared
+ * group that is the member your account joined as, which can differ per group.
+ */
+export function useMyMemberId(forGroupId?: string): string | undefined {
+  const { state } = useApp();
+  const groupId = forGroupId ?? state.currentGroupId ?? '';
+  if (!state.groups[groupId]?.shared) return state.currentUser?.id;
+  return Object.values(state.memberships).find(m => m.group_id === groupId && m.is_me)?.user_id;
+}
+
+/**
  * Hook to look up a user's display name
  */
 export function useUserName(): (userId: string) => string {
   const { state } = useApp();
+  const myId = useMyMemberId();
   return (userId: string) => {
-    if (userId === state.currentUser?.id) return 'You';
+    if (userId === myId) return 'You';
     return state.users[userId]?.name ?? 'Unknown';
   };
 }
@@ -128,7 +140,9 @@ export function useUserGroups(): Group[] {
   return useMemo(() => {
     if (!currentUser) return [];
     return Object.values(state.memberships)
-      .filter(m => m.user_id === currentUser.id)
+      .filter(m =>
+        state.groups[m.group_id]?.shared ? m.is_me : m.user_id === currentUser.id
+      )
       .map(m => state.groups[m.group_id])
       .filter((group): group is Group => group !== undefined)
       .sort((a, b) => a.created_at.localeCompare(b.created_at));

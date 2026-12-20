@@ -65,7 +65,7 @@ export default function CreateGroupForm({ submitLabel = 'Create Group', onCreate
         <Text style={common.label}>Group Name</Text>
         <TextInput
           style={common.input}
-          placeholder="e.g., House Mates, Apartment 4B"
+          placeholder="e.g., House Mates, Apartment 4B" maxLength={100}
           placeholderTextColor={colors.textFaint}
           value={groupName}
           onChangeText={setGroupName}

@@ -1,7 +1,7 @@
 import AmountField from '@/components/AmountField';
 import DateField from '@/components/DateField';
 import SelectField from '@/components/SelectField';
-import { useCurrentUser } from '@/src/hooks';
+import { useMyMemberId } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { Expense, Group, Split, SplitType, User } from '@/src/types';
 import {
@@ -41,15 +41,16 @@ export default function ExpenseForm({
   submitLabel,
   onSubmit,
 }: ExpenseFormProps) {
-  const currentUser = useCurrentUser();
+  const myId = useMyMemberId(group.id);
   const isEditing = !!initialExpense;
 
-  const initialIncluded = () => {
-    if (initialSplits && initialSplits.length > 0) {
-      return new Set(initialSplits.map(s => s.user_id));
-    }
-    return new Set(members.map(m => m.id));
-  };
+  // New expenses include everyone by default, even people added while the form is open.
+  // Edited ones keep exactly who was there. `toggled` holds the boxes tapped since.
+  const [initialIds] = useState(
+    () => initialSplits?.length ? new Set(initialSplits.map(s => s.user_id)) : null
+  );
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
+  const isIncluded = (id: string) => (initialIds ? initialIds.has(id) : true) !== toggled.has(id);
 
   const initialValues = () => {
     const values: Record<string, string> = {};
@@ -65,9 +66,8 @@ export default function ExpenseForm({
   const [title, setTitle] = useState(initialExpense?.title ?? '');
   const [amount, setAmount] = useState(initialExpense ? String(initialExpense.total_amount) : '');
   const [spentOn, setSpentOn] = useState(initialExpense?.spent_on ?? toDateOnly(new Date()));
-  const [paidBy, setPaidBy] = useState(initialExpense?.paid_by ?? currentUser?.id ?? members[0]?.id ?? '');
+  const [paidBy, setPaidBy] = useState(initialExpense?.paid_by ?? myId ?? members[0]?.id ?? '');
   const [splitType, setSplitType] = useState<SplitType>(initialExpense?.split_type ?? 'equal');
-  const [included, setIncluded] = useState<Set<string>>(initialIncluded);
   const [values, setValues] = useState<Record<string, string>>(initialValues);
   const [loading, setLoading] = useState(false);
 
@@ -78,7 +78,7 @@ export default function ExpenseForm({
   const amountValid = expenseAmount > 0;
   const amountError =
     parsedAmount.error ?? (amountValid ? undefined : 'Enter an amount above zero');
-  const includedIds = members.filter(m => included.has(m.id)).map(m => m.id);
+  const includedIds = members.filter(m => isIncluded(m.id)).map(m => m.id);
   const payer = members.find(m => m.id === paidBy);
 
   const result: SplitResult = useMemo(() => {
@@ -90,7 +90,7 @@ export default function ExpenseForm({
     }
     const parsed: Record<string, number> = {};
     for (const member of members) {
-      if (!included.has(member.id)) continue;
+      if (!isIncluded(member.id)) continue;
       const text = values[member.id] ?? '';
       const entry = text.trim() ? parseAmount(text, splitType === 'exact' ? decimals : 2) : { value: 0 };
       if (entry.error !== undefined) return { splits: {}, error: `${member.name}: ${entry.error}` };
@@ -99,9 +99,9 @@ export default function ExpenseForm({
     return splitType === 'exact'
       ? calculateExactSplits(expenseAmount, parsed, decimals)
       : calculatePercentSplits(expenseAmount, parsed, decimals);
-    // includedIds is derived from `included` and `members`
+    // includedIds and isIncluded are derived from `toggled` and `members`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amountValid, expenseAmount, splitType, values, included, members, decimals]);
+  }, [amountValid, expenseAmount, splitType, values, toggled, members, decimals]);
 
   const canSubmit = title.trim().length > 0 && amountValid && !!payer && !result.error && !loading;
 
@@ -113,7 +113,7 @@ export default function ExpenseForm({
   };
 
   const toggleMember = (id: string) => {
-    setIncluded(prev => {
+    setToggled(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -122,7 +122,7 @@ export default function ExpenseForm({
   };
 
   const handleSubmit = async () => {
-    if (!canSubmit || !currentUser) return;
+    if (!canSubmit || !myId) return;
 
     const now = new Date().toISOString();
     const expenseId = initialExpense?.id ?? generateId();
@@ -136,7 +136,7 @@ export default function ExpenseForm({
       spent_on: spentOn,
       paid_by: paidBy,
       split_type: splitType,
-      created_by: initialExpense?.created_by ?? currentUser.id,
+      created_by: initialExpense?.created_by ?? myId,
       created_at: initialExpense?.created_at ?? now,
     };
 
@@ -158,7 +158,7 @@ export default function ExpenseForm({
       setSpentOn(toDateOnly(new Date()));
       setValues({});
       setSplitType('equal');
-      setIncluded(new Set(members.map(m => m.id)));
+      setToggled(new Set());
     }
   };
 
@@ -169,6 +169,7 @@ export default function ExpenseForm({
         <TextInput
           style={common.input}
           placeholder="e.g., Rent, Groceries, Utilities"
+          maxLength={200}
           placeholderTextColor={colors.textFaint}
           value={title}
           onChangeText={setTitle}
@@ -192,7 +193,7 @@ export default function ExpenseForm({
         pickerTitle="Who paid?"
         items={members}
         keyOf={m => m.id}
-        labelOf={m => (m.id === currentUser?.id ? `${m.name} (you)` : m.name)}
+        labelOf={m => (m.id === myId ? `${m.name} (you)` : m.name)}
         selectedKey={paidBy}
         onSelect={m => setPaidBy(m.id)}
         disabled={loading}
@@ -218,7 +219,7 @@ export default function ExpenseForm({
 
       <View style={common.card}>
         {members.map((member, index) => {
-          const isIncluded = included.has(member.id);
+          const checked = isIncluded(member.id);
           const share = result.splits[member.id];
           return (
             <View
@@ -230,15 +231,15 @@ export default function ExpenseForm({
                 onPress={() => toggleMember(member.id)}
                 disabled={loading}
               >
-                <View style={[styles.checkbox, isIncluded && styles.checkboxChecked]}>
-                  {isIncluded && <Text style={styles.checkmark}>✓</Text>}
+                <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+                  {checked && <Text style={styles.checkmark}>✓</Text>}
                 </View>
-                <Text style={[common.rowTitle, !isIncluded && { color: colors.textFaint }]}>
-                  {member.id === currentUser?.id ? `${member.name} (you)` : member.name}
+                <Text style={[common.rowTitle, !checked && { color: colors.textFaint }]}>
+                  {member.id === myId ? `${member.name} (you)` : member.name}
                 </Text>
               </TouchableOpacity>
 
-              {isIncluded && splitType !== 'equal' ? (
+              {checked && splitType !== 'equal' ? (
                 <View style={styles.valueInputWrap}>
                   {splitType === 'exact' && <Text style={styles.valueAffix}>{symbol}</Text>}
                   <TextInput
@@ -253,8 +254,8 @@ export default function ExpenseForm({
                   {splitType === 'percent' && <Text style={styles.valueAffix}>%</Text>}
                 </View>
               ) : (
-                <Text style={[common.rowValue, !isIncluded && { color: colors.textFaint }]}>
-                  {isIncluded && share !== undefined ? formatCurrency(share, group.currency) : '—'}
+                <Text style={[common.rowValue, !checked && { color: colors.textFaint }]}>
+                  {checked && share !== undefined ? formatCurrency(share, group.currency) : '—'}
                 </Text>
               )}
             </View>

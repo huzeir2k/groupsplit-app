@@ -1,3 +1,5 @@
+import type { OutboxItem } from '../utils/changes';
+
 /**
  * User type - Represents a user in the system
  */
@@ -18,6 +20,7 @@ export interface Group {
   name: string;
   currency: string;
   owner_id: string; // Foreign key to User
+  shared?: boolean; // Synced with other phones
   created_at: string;
 }
 
@@ -30,6 +33,9 @@ export interface Membership {
   group_id: string; // Foreign key to Group
   role: 'owner' | 'admin' | 'member';
   joined_at: string;
+  // Shared groups only
+  is_me?: boolean; // This is the signed-in account's own membership
+  claimed?: boolean; // Someone has joined as this person
 }
 
 export type SplitType = 'equal' | 'exact' | 'percent';
@@ -42,7 +48,7 @@ export interface Expense {
   group_id: string; // Foreign key to Group
   title: string;
   total_amount: number; // Decimal
-  due_date: string;
+  due_date?: string;
   recurrence?: string | null; // Null for non-recurring, enum for recurring (e.g., 'monthly', 'weekly')
   spent_on: string; // Calendar day of the expense, YYYY-MM-DD
   paid_by: string; // Foreign key to User - who paid for the expense
@@ -91,12 +97,26 @@ export interface SettlementDetail {
 }
 
 /**
+ * Account type - The signed-in account, only needed for shared groups
+ */
+export interface Account {
+  id: string;
+  email: string;
+}
+
+/**
  * AppState type - Global app state
  */
 export interface AppState {
   // Current user
   currentUser: User | null;
   
+  // Signed-in account, if any
+  account: Account | null;
+
+  // Changes to shared groups that haven't reached the server yet, oldest first
+  outbox: OutboxItem[];
+
   // Current group being worked with
   currentGroupId: string | null;
   

@@ -1,10 +1,11 @@
 import ScreenHeader from '@/components/ScreenHeader';
+import SyncStatus from '@/components/SyncStatus';
 import {
   useCurrentGroup,
-  useCurrentUser,
   useGroupBalances,
   useGroupExpenses,
   useGroupMembers,
+  useMyMemberId,
   useUserName,
 } from '@/src/hooks';
 import { balanceColor, colors, common } from '@/src/theme';
@@ -28,7 +29,7 @@ function valueSize(text: string) {
 
 export default function DashboardScreen() {
   const group = useCurrentGroup();
-  const currentUser = useCurrentUser();
+  const myId = useMyMemberId();
   const members = useGroupMembers();
   const expenses = useGroupExpenses();
   const balances = useGroupBalances();
@@ -44,7 +45,7 @@ export default function DashboardScreen() {
   }
 
   const totalSpent = expenses.reduce((sum, exp) => sum + exp.total_amount, 0);
-  const myBalance = currentUser ? balances[currentUser.id] ?? 0 : 0;
+  const myBalance = myId ? balances[myId] ?? 0 : 0;
   const totalText = formatCurrency(totalSpent, group.currency);
   const myBalanceText = formatCurrency(Math.abs(myBalance), group.currency);
   const anyoneOwes = Object.values(balances).some(b => Math.round(b * 100) !== 0);
@@ -58,6 +59,7 @@ export default function DashboardScreen() {
       />
 
       <ScrollView contentContainerStyle={common.content}>
+        <SyncStatus group={group} />
         <View style={styles.twoColumn}>
           <View style={[common.card, styles.column]}>
             <Text style={styles.cardTitle}>Total Spent</Text>
@@ -99,7 +101,7 @@ export default function DashboardScreen() {
               <View key={member.id} style={[common.row, index === members.length - 1 && common.rowLast]}>
                 <Text style={common.rowTitle}>{nameOf(member.id)}</Text>
                 <Text style={[styles.balanceText, { color: balanceColor(balance) }]}>
-                  {describeBalance(balance, group.currency, member.id === currentUser?.id)}
+                  {describeBalance(balance, group.currency, member.id === myId)}
                 </Text>
               </View>
             );

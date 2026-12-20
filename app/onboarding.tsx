@@ -1,6 +1,6 @@
 import CreateGroupForm from '@/components/CreateGroupForm';
 import FormScreen from '@/components/FormScreen';
-import { useApp } from '@/src/hooks';
+import { useApp, useSync } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { User } from '@/src/types';
 import { generateId } from '@/src/utils/calculations';
@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function OnboardingScreen() {
   const { state, saveCurrentUser } = useApp();
+  const { available } = useSync();
   // Someone who set up a user but never finished creating a group resumes at step 2
   const [step, setStep] = useState<'user' | 'group'>(state.currentUser ? 'group' : 'user');
   const [userName, setUserName] = useState('');
@@ -55,7 +56,7 @@ export default function OnboardingScreen() {
               <Text style={common.label}>Your Name</Text>
               <TextInput
                 style={common.input}
-                placeholder="Enter your name"
+                placeholder="Enter your name" maxLength={100}
                 placeholderTextColor={colors.textFaint}
                 value={userName}
                 onChangeText={setUserName}
@@ -80,7 +81,14 @@ export default function OnboardingScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          <CreateGroupForm onCreated={() => router.replace('/(tabs)/dashboard')} />
+          <View style={styles.form}>
+            <CreateGroupForm onCreated={() => router.replace('/(tabs)/dashboard')} />
+            {available && (
+              <TouchableOpacity style={common.secondaryButton} onPress={() => router.push('/join')}>
+                <Text style={common.secondaryButtonText}>Join a group or sign in</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
       </FormScreen>
     </SafeAreaView>

@@ -1,6 +1,6 @@
 import CreateGroupForm from '@/components/CreateGroupForm';
 import FormScreen from '@/components/FormScreen';
-import { useApp, useUserGroups } from '@/src/hooks';
+import { useApp, useSync, useUserGroups } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { goBackOr } from '@/src/utils/navigation';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 
 export default function GroupsScreen() {
   const { state, setCurrentGroup } = useApp();
+  const { available } = useSync();
   const groups = useUserGroups();
 
   const memberCount = (groupId: string) =>
@@ -34,6 +35,7 @@ export default function GroupsScreen() {
                 <Text style={[common.rowTitle, isCurrent && { color: colors.primary }]}>{group.name}</Text>
                 <Text style={common.rowSubtitle}>
                   {count} {count === 1 ? 'member' : 'members'} · {group.currency}
+                  {group.shared ? ' · shared' : ''}
                 </Text>
               </View>
               {isCurrent && <Text style={{ fontSize: 18, color: colors.primary }}>✓</Text>}
@@ -49,6 +51,15 @@ export default function GroupsScreen() {
           );
         })}
       </View>
+
+      {available && (
+        <TouchableOpacity
+          style={[common.secondaryButton, { marginBottom: 16 }]}
+          onPress={() => router.push('/join')}
+        >
+          <Text style={common.secondaryButtonText}>Join a group with a code</Text>
+        </TouchableOpacity>
+      )}
 
       <Text style={common.sectionTitle}>New group</Text>
       <CreateGroupForm submitLabel="Create and switch" onCreated={() => goBackOr('/(tabs)/dashboard')} />
