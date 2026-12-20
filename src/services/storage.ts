@@ -119,6 +119,49 @@ export const storageService = {
     return this.addToCollection(KEYS.SPLITS, split);
   },
 
+  /**
+   * Save an expense and replace all of its splits in one write per collection.
+   */
+  async saveExpenseWithSplits(expense: Expense, splits: Split[]) {
+    const [expenses, allSplits] = await Promise.all([
+      this.getCollectionData<Expense>(KEYS.EXPENSES),
+      this.getCollectionData<Split>(KEYS.SPLITS),
+    ]);
+    expenses[expense.id] = expense;
+    const kept = Object.fromEntries(
+      Object.entries(allSplits).filter(([, s]) => s.expense_id !== expense.id)
+    );
+    splits.forEach(split => {
+      kept[split.id] = split;
+    });
+    await Promise.all([
+      this.setCollectionData(KEYS.EXPENSES, expenses),
+      this.setCollectionData(KEYS.SPLITS, kept),
+    ]);
+  },
+
+  /**
+   * Delete an expense together with its splits.
+   */
+  async deleteExpenseWithSplits(expenseId: string) {
+    const [expenses, allSplits] = await Promise.all([
+      this.getCollectionData<Expense>(KEYS.EXPENSES),
+      this.getCollectionData<Split>(KEYS.SPLITS),
+    ]);
+    delete expenses[expenseId];
+    const kept = Object.fromEntries(
+      Object.entries(allSplits).filter(([, s]) => s.expense_id !== expenseId)
+    );
+    await Promise.all([
+      this.setCollectionData(KEYS.EXPENSES, expenses),
+      this.setCollectionData(KEYS.SPLITS, kept),
+    ]);
+  },
+
+  async removeMembership(membershipId: string) {
+    return this.removeFromCollection(KEYS.MEMBERSHIPS, membershipId);
+  },
+
   async getAllTransactions(): Promise<Record<string, Transaction>> {
     return this.getCollectionData(KEYS.TRANSACTIONS);
   },

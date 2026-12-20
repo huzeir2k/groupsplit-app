@@ -1,203 +1,177 @@
-import { useCurrentGroup, useGroupExpenses, useGroupMembers } from '@/src/hooks';
-import { formatCurrency } from '@/src/utils/calculations';
+import ScreenHeader from '@/components/ScreenHeader';
+import {
+  useCurrentGroup,
+  useCurrentUser,
+  useGroupBalances,
+  useGroupExpenses,
+  useGroupMembers,
+  useUserName,
+} from '@/src/hooks';
+import { balanceColor, colors, common } from '@/src/theme';
+import { formatCurrency, formatDate } from '@/src/utils/calculations';
+import { router } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f9fafb',
-  },
-  header: {
-    backgroundColor: '#3b82f6',
-    paddingTop: 40,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-  },
-  groupName: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: 'white',
-    marginBottom: 8,
-  },
-  groupSubtitle: {
-    fontSize: 14,
-    color: '#93c5fd',
-  },
-  content: {
-    padding: 20,
-    gap: 20,
-  },
-  card: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  cardTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6b7280',
-    marginBottom: 8,
-  },
-  cardValue: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#1f2937',
-  },
-  cardSubtitle: {
-    fontSize: 12,
-    color: '#9ca3af',
-    marginTop: 4,
-  },
-  twoColumnContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  twoColumnCard: {
-    flex: 1,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1f2937',
-    marginBottom: 12,
-    marginTop: 8,
-  },
-  memberItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
-  },
-  memberName: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1f2937',
-  },
-  memberBalance: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#10b981',
-  },
-  memberBalanceOwed: {
-    color: '#ef4444',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#9ca3af',
-    textAlign: 'center',
-    paddingVertical: 20,
-  },
-  button: {
-    backgroundColor: '#3b82f6',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  buttonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
+function describeBalance(amount: number, currency: string, isYou: boolean): string {
+  const cents = Math.round(amount * 100);
+  if (cents > 0) return `${isYou ? 'are' : 'is'} owed ${formatCurrency(amount, currency)}`;
+  if (cents < 0) return `${isYou ? 'owe' : 'owes'} ${formatCurrency(-amount, currency)}`;
+  return 'settled up';
+}
 
 export default function DashboardScreen() {
   const group = useCurrentGroup();
+  const currentUser = useCurrentUser();
   const members = useGroupMembers();
   const expenses = useGroupExpenses();
-
-  const totalExpenses = expenses.reduce((sum, exp) => sum + exp.total_amount, 0);
-  const perPersonShare = members.length > 0 ? totalExpenses / members.length : 0;
+  const balances = useGroupBalances();
+  const nameOf = useUserName();
 
   if (!group) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.emptyText}>No group selected</Text>
+      <View style={common.screen}>
+        <ScreenHeader title="GroupSplit" />
+        <Text style={common.emptyText}>No group selected</Text>
       </View>
     );
   }
 
+  const totalSpent = expenses.reduce((sum, exp) => sum + exp.total_amount, 0);
+  const myBalance = currentUser ? balances[currentUser.id] ?? 0 : 0;
+  const anyoneOwes = Object.values(balances).some(b => Math.round(b * 100) !== 0);
+
   return (
-    <ScrollView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.groupName}>{group.name}</Text>
-        <Text style={styles.groupSubtitle}>
-          {members.length} {members.length === 1 ? 'member' : 'members'}
-        </Text>
-      </View>
+    <View style={common.screen}>
+      <ScreenHeader
+        title={group.name}
+        subtitle={`${members.length} ${members.length === 1 ? 'member' : 'members'} · tap to switch group`}
+        onTitlePress={() => router.push('/groups')}
+      />
 
-      <ScrollView style={styles.content} scrollEnabled={false}>
-        {/* Total Pool */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Total Pool</Text>
-          <Text style={styles.cardValue}>{formatCurrency(totalExpenses, group.currency)}</Text>
-          <Text style={styles.cardSubtitle}>Across {expenses.length} expenses</Text>
-        </View>
-
-        {/* Per Person Share */}
-        <View style={styles.twoColumnContainer}>
-          <View style={[styles.card, styles.twoColumnCard]}>
-            <Text style={styles.cardTitle}>Per Person Share</Text>
-            <Text style={styles.cardValue}>{formatCurrency(perPersonShare, group.currency)}</Text>
+      <ScrollView contentContainerStyle={common.content}>
+        <View style={styles.twoColumn}>
+          <View style={[common.card, styles.column]}>
+            <Text style={styles.cardTitle}>Total Spent</Text>
+            <Text style={styles.cardValue}>{formatCurrency(totalSpent, group.currency)}</Text>
+            <Text style={styles.cardSubtitle}>
+              {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
+            </Text>
           </View>
 
-          <View style={[styles.card, styles.twoColumnCard]}>
-            <Text style={styles.cardTitle}>Members</Text>
-            <Text style={styles.cardValue}>{members.length}</Text>
+          <View style={[common.card, styles.column]}>
+            <Text style={styles.cardTitle}>Your Balance</Text>
+            <Text style={[styles.cardValue, { color: balanceColor(myBalance) }]}>
+              {formatCurrency(Math.abs(myBalance), group.currency)}
+            </Text>
+            <Text style={styles.cardSubtitle}>
+              {Math.round(myBalance * 100) > 0
+                ? 'you are owed'
+                : Math.round(myBalance * 100) < 0
+                  ? 'you owe'
+                  : 'all settled'}
+            </Text>
           </View>
         </View>
 
-        {/* Members Balances */}
-        {members.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Member Balances</Text>
-            <View style={styles.card}>
-              {members.map(member => (
-                <View key={member.id} style={styles.memberItem}>
-                  <Text style={styles.memberName}>{member.name}</Text>
-                  <Text style={[styles.memberBalance, { color: '#9ca3af' }]}>
-                    {formatCurrency(perPersonShare, group.currency)}
+        <TouchableOpacity
+          style={[common.button, !anyoneOwes && common.buttonDisabled, { marginBottom: 16 }]}
+          onPress={() => router.push('/settle-up')}
+          disabled={!anyoneOwes}
+        >
+          <Text style={common.buttonText}>{anyoneOwes ? 'Settle Up' : 'Everyone is settled up'}</Text>
+        </TouchableOpacity>
+
+        <Text style={common.sectionTitle}>Balances</Text>
+        <View style={common.card}>
+          {members.map((member, index) => {
+            const balance = balances[member.id] ?? 0;
+            return (
+              <View key={member.id} style={[common.row, index === members.length - 1 && common.rowLast]}>
+                <Text style={common.rowTitle}>{nameOf(member.id)}</Text>
+                <Text style={[styles.balanceText, { color: balanceColor(balance) }]}>
+                  {describeBalance(balance, group.currency, member.id === currentUser?.id)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <Text style={[common.sectionTitle, { marginBottom: 0 }]}>Recent Expenses</Text>
+          {expenses.length > 0 && (
+            <TouchableOpacity onPress={() => router.push('/(tabs)/expenses')}>
+              <Text style={styles.link}>See all</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {expenses.length > 0 ? (
+          <View style={common.card}>
+            {expenses.slice(0, 5).map((expense, index, shown) => (
+              <TouchableOpacity
+                key={expense.id}
+                style={[common.row, index === shown.length - 1 && common.rowLast]}
+                onPress={() => router.push({ pathname: '/expense/[id]', params: { id: expense.id } })}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={common.rowTitle}>{expense.title}</Text>
+                  <Text style={common.rowSubtitle}>
+                    {nameOf(expense.paid_by)} paid · {formatDate(expense.created_at)}
                   </Text>
                 </View>
-              ))}
-            </View>
-          </>
-        )}
-
-        {/* Recent Expenses */}
-        {expenses.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Recent Expenses</Text>
-            <View style={styles.card}>
-              {expenses.slice(-5).reverse().map(expense => (
-                <View key={expense.id} style={styles.memberItem}>
-                  <View>
-                    <Text style={styles.memberName}>{expense.title}</Text>
-                    <Text style={[styles.memberBalance, { color: '#6b7280', fontWeight: '400' }]}>
-                      By {expense.created_by}
-                    </Text>
-                  </View>
-                  <Text style={styles.memberBalance}>{formatCurrency(expense.total_amount, group.currency)}</Text>
-                </View>
-              ))}
-            </View>
-          </>
-        )}
-
-        {expenses.length === 0 && (
-          <Text style={styles.emptyText}>No expenses yet. Create one to get started!</Text>
+                <Text style={common.rowValue}>{formatCurrency(expense.total_amount, group.currency)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : (
+          <Text style={common.emptyText}>
+            No expenses yet.{members.length < 2 ? ' Add members first, then' : ''} Tap Add to create one.
+          </Text>
         )}
       </ScrollView>
-    </ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  twoColumn: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  column: {
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+    marginBottom: 6,
+  },
+  cardValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: colors.text,
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    color: colors.textFaint,
+    marginTop: 4,
+  },
+  balanceText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  link: {
+    fontSize: 15,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+});

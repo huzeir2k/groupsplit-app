@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useReducer } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useReducer } from 'react';
 import { storageService } from '../services/storage';
 import { AppState, Expense, Group, Invite, Membership, Split, Transaction, User } from '../types';
 
@@ -7,14 +7,13 @@ type Action =
   | { type: 'SET_CURRENT_GROUP'; payload: string | null }
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_ERROR'; payload: string | null }
+  | { type: 'ADD_USER'; payload: User }
   | { type: 'ADD_GROUP'; payload: Group }
   | { type: 'UPDATE_GROUP'; payload: Group }
-  | { type: 'ADD_EXPENSE'; payload: Expense }
-  | { type: 'UPDATE_EXPENSE'; payload: Expense }
+  | { type: 'SAVE_EXPENSE_WITH_SPLITS'; payload: { expense: Expense; splits: Split[] } }
   | { type: 'DELETE_EXPENSE'; payload: string }
-  | { type: 'ADD_SPLIT'; payload: Split }
-  | { type: 'UPDATE_SPLIT'; payload: Split }
   | { type: 'ADD_MEMBERSHIP'; payload: Membership }
+  | { type: 'REMOVE_MEMBERSHIP'; payload: string }
   | { type: 'ADD_TRANSACTION'; payload: Transaction }
   | { type: 'ADD_INVITE'; payload: Invite }
   | { type: 'LOAD_ALL_DATA'; payload: Partial<AppState> }
@@ -31,9 +30,15 @@ const initialState: AppState = {
   transactions: {},
   settlements: {},
   invites: {},
-  isLoading: false,
+  isLoading: true,
   error: null,
 };
+
+function withoutSplitsFor(splits: Record<string, Split>, expenseId: string) {
+  return Object.fromEntries(
+    Object.entries(splits).filter(([, s]) => s.expense_id !== expenseId)
+  );
+}
 
 function appReducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -45,48 +50,46 @@ function appReducer(state: AppState, action: Action): AppState {
       return { ...state, isLoading: action.payload };
     case 'SET_ERROR':
       return { ...state, error: action.payload };
-    case 'ADD_GROUP':
+    case 'ADD_USER':
       return {
         ...state,
-        groups: { ...state.groups, [action.payload.id]: action.payload },
+        users: { ...state.users, [action.payload.id]: action.payload },
       };
+    case 'ADD_GROUP':
     case 'UPDATE_GROUP':
       return {
         ...state,
         groups: { ...state.groups, [action.payload.id]: action.payload },
       };
-    case 'ADD_EXPENSE':
+    case 'SAVE_EXPENSE_WITH_SPLITS': {
+      const { expense, splits } = action.payload;
+      const nextSplits = withoutSplitsFor(state.splits, expense.id);
+      splits.forEach(split => {
+        nextSplits[split.id] = split;
+      });
       return {
         ...state,
-        expenses: { ...state.expenses, [action.payload.id]: action.payload },
+        expenses: { ...state.expenses, [expense.id]: expense },
+        splits: nextSplits,
       };
-    case 'UPDATE_EXPENSE':
+    }
+    case 'DELETE_EXPENSE': {
+      const { [action.payload]: _removed, ...expenses } = state.expenses;
       return {
         ...state,
-        expenses: { ...state.expenses, [action.payload.id]: action.payload },
+        expenses,
+        splits: withoutSplitsFor(state.splits, action.payload),
       };
-    case 'DELETE_EXPENSE':
-      return {
-        ...state,
-        expenses: Object.fromEntries(
-          Object.entries(state.expenses).filter(([id]) => id !== action.payload)
-        ),
-      };
-    case 'ADD_SPLIT':
-      return {
-        ...state,
-        splits: { ...state.splits, [action.payload.id]: action.payload },
-      };
-    case 'UPDATE_SPLIT':
-      return {
-        ...state,
-        splits: { ...state.splits, [action.payload.id]: action.payload },
-      };
+    }
     case 'ADD_MEMBERSHIP':
       return {
         ...state,
         memberships: { ...state.memberships, [action.payload.id]: action.payload },
       };
+    case 'REMOVE_MEMBERSHIP': {
+      const { [action.payload]: _removed, ...memberships } = state.memberships;
+      return { ...state, memberships };
+    }
     case 'ADD_TRANSACTION':
       return {
         ...state,
@@ -100,15 +103,29 @@ function appReducer(state: AppState, action: Action): AppState {
     case 'LOAD_ALL_DATA':
       return { ...state, ...action.payload };
     case 'CLEAR_DATA':
-      return initialState;
+      return { ...initialState, isLoading: false };
     default:
       return state;
   }
 }
 
+/**
+ * Fill in fields added after data may already have been saved on a device.
+ */
+function migrateExpenses(expenses: Record<string, Expense>): Record<string, Expense> {
+  const migrated: Record<string, Expense> = {};
+  for (const [id, expense] of Object.entries(expenses)) {
+    migrated[id] = {
+      ...expense,
+      paid_by: expense.paid_by ?? expense.created_by,
+      split_type: expense.split_type ?? 'equal',
+    };
+  }
+  return migrated;
+}
+
 interface AppContextType {
   state: AppState;
-  dispatch: React.Dispatch<Action>;
   // User actions
   setCurrentUser: (user: User | null) => Promise<void>;
   saveUser: (user: User) => Promise<void>;
@@ -117,14 +134,11 @@ interface AppContextType {
   addGroup: (group: Group) => Promise<void>;
   updateGroup: (group: Group) => Promise<void>;
   // Expense actions
-  addExpense: (expense: Expense) => Promise<void>;
-  updateExpense: (expense: Expense) => Promise<void>;
+  saveExpenseWithSplits: (expense: Expense, splits: Split[]) => Promise<void>;
   deleteExpense: (expenseId: string) => Promise<void>;
-  // Split actions
-  addSplit: (split: Split) => Promise<void>;
-  updateSplit: (split: Split) => Promise<void>;
   // Membership actions
   addMembership: (membership: Membership) => Promise<void>;
+  removeMembership: (membershipId: string) => Promise<void>;
   // Transaction actions
   addTransaction: (transaction: Transaction) => Promise<void>;
   // Invite actions
@@ -139,12 +153,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Load all data on mount
-  useEffect(() => {
-    loadAllData();
-  }, []);
-
-  const loadAllData = async () => {
+  const loadAllData = useCallback(async () => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
       const [currentUser, currentGroupId, users, groups, memberships, expenses, splits, transactions, settlements, invites] = await Promise.all([
@@ -159,15 +168,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         storageService.getAllSettlements(),
         storageService.getAllInvites(),
       ]);
+
+      // Older builds never saved the current user into the users collection
+      const allUsers = { ...users };
+      if (currentUser && !allUsers[currentUser.id]) {
+        allUsers[currentUser.id] = currentUser;
+        await storageService.saveUser(currentUser);
+      }
+
       dispatch({
         type: 'LOAD_ALL_DATA',
         payload: {
           currentUser,
           currentGroupId,
-          users,
+          users: allUsers,
           groups,
           memberships,
-          expenses,
+          expenses: migrateExpenses(expenses),
           splits,
           transactions,
           settlements,
@@ -179,7 +196,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       dispatch({ type: 'SET_LOADING', payload: false });
     }
-  };
+  }, []);
+
+  // Load all data on mount
+  useEffect(() => {
+    loadAllData();
+  }, [loadAllData]);
 
   const setCurrentUser = async (user: User | null) => {
     dispatch({ type: 'SET_CURRENT_USER', payload: user });
@@ -187,6 +209,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const saveUser = async (user: User) => {
+    dispatch({ type: 'ADD_USER', payload: user });
     await storageService.saveUser(user);
   };
 
@@ -205,34 +228,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await storageService.saveGroup(group);
   };
 
-  const addExpense = async (expense: Expense) => {
-    dispatch({ type: 'ADD_EXPENSE', payload: expense });
-    await storageService.saveExpense(expense);
-  };
-
-  const updateExpense = async (expense: Expense) => {
-    dispatch({ type: 'UPDATE_EXPENSE', payload: expense });
-    await storageService.saveExpense(expense);
+  const saveExpenseWithSplits = async (expense: Expense, splits: Split[]) => {
+    dispatch({ type: 'SAVE_EXPENSE_WITH_SPLITS', payload: { expense, splits } });
+    await storageService.saveExpenseWithSplits(expense, splits);
   };
 
   const deleteExpense = async (expenseId: string) => {
     dispatch({ type: 'DELETE_EXPENSE', payload: expenseId });
-    await storageService.removeFromCollection('@groupsplit/expenses', expenseId);
-  };
-
-  const addSplit = async (split: Split) => {
-    dispatch({ type: 'ADD_SPLIT', payload: split });
-    await storageService.saveSplit(split);
-  };
-
-  const updateSplit = async (split: Split) => {
-    dispatch({ type: 'UPDATE_SPLIT', payload: split });
-    await storageService.saveSplit(split);
+    await storageService.deleteExpenseWithSplits(expenseId);
   };
 
   const addMembership = async (membership: Membership) => {
     dispatch({ type: 'ADD_MEMBERSHIP', payload: membership });
     await storageService.saveMembership(membership);
+  };
+
+  const removeMembership = async (membershipId: string) => {
+    dispatch({ type: 'REMOVE_MEMBERSHIP', payload: membershipId });
+    await storageService.removeMembership(membershipId);
   };
 
   const addTransaction = async (transaction: Transaction) => {
@@ -254,18 +267,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         state,
-        dispatch,
         setCurrentUser,
         saveUser,
         setCurrentGroup,
         addGroup,
         updateGroup,
-        addExpense,
-        updateExpense,
+        saveExpenseWithSplits,
         deleteExpense,
-        addSplit,
-        updateSplit,
         addMembership,
+        removeMembership,
         addTransaction,
         addInvite,
         loadAllData,

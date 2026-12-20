@@ -3,9 +3,10 @@
  */
 export interface User {
   id: string; // UUID
-  email: string;
+  email?: string; // Optional: offline members have no account
   name: string;
   avatar_url?: string;
+  is_offline?: boolean; // True for members added by name only (no account)
   created_at: string;
 }
 
@@ -31,6 +32,8 @@ export interface Membership {
   joined_at: string;
 }
 
+export type SplitType = 'equal' | 'exact' | 'percent';
+
 /**
  * Expense type - Represents a bill or expense in a group
  */
@@ -41,7 +44,9 @@ export interface Expense {
   total_amount: number; // Decimal
   due_date: string;
   recurrence?: string | null; // Null for non-recurring, enum for recurring (e.g., 'monthly', 'weekly')
-  created_by: string; // Foreign key to User
+  paid_by: string; // Foreign key to User - who paid for the expense
+  split_type: SplitType;
+  created_by: string; // Foreign key to User - who entered the expense
   created_at: string;
   metadata?: Record<string, any>; // JSON field for additional data
 }
@@ -53,9 +58,11 @@ export interface Split {
   id: string; // UUID
   expense_id: string; // Foreign key to Expense
   user_id: string; // Foreign key to User
-  share_amount: number; // Decimal - how much they owe
-  paid_amount: number; // Decimal - how much they've paid
-  status: 'owed' | 'paid';
+  share_amount: number; // Decimal - this member's share of the expense
+  percent?: number; // Set when the expense uses a percent split
+  // Legacy fields, no longer used for balance math
+  paid_amount?: number;
+  status?: 'owed' | 'paid';
 }
 
 /**
@@ -64,7 +71,8 @@ export interface Split {
 export interface Transaction {
   id: string; // UUID
   group_id: string; // Foreign key to Group
-  user_id: string; // Foreign key to User
+  user_id: string; // Foreign key to User - who sent the payment
+  to_user_id: string; // Foreign key to User - who received the payment
   amount: number; // Decimal
   payment_provider_id?: string; // For external payment providers
   method: string; // e.g., 'cash', 'bank_transfer', 'card'
