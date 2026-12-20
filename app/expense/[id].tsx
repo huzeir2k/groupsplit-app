@@ -3,7 +3,7 @@ import { useApp, useExpenseSplits, useGroupMembers } from '@/src/hooks';
 import { common } from '@/src/theme';
 import { Expense, Split } from '@/src/types';
 import { confirmAction } from '@/src/utils/alerts';
-import { formatDate } from '@/src/utils/calculations';
+import { formatDate } from '@/src/utils/dates';
 import { goBackOr } from '@/src/utils/navigation';
 import { useLocalSearchParams } from 'expo-router';
 import React from 'react';

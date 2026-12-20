@@ -2,6 +2,7 @@ import CreateGroupForm from '@/components/CreateGroupForm';
 import { useApp, useUserGroups } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { goBackOr } from '@/src/utils/navigation';
+import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
@@ -35,6 +36,14 @@ export default function GroupsScreen() {
                 </Text>
               </View>
               {isCurrent && <Text style={{ fontSize: 18, color: colors.primary }}>✓</Text>}
+              <TouchableOpacity
+                style={{ marginLeft: 16 }}
+                onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })}
+                hitSlop={10}
+                accessibilityLabel={`Edit ${group.name}`}
+              >
+                <Text style={{ color: colors.primary, fontWeight: '600' }}>Edit</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
           );
         })}

@@ -19,6 +19,7 @@ function makeExpense(id: string, paidBy: string, amount: number): Expense {
     title: id,
     total_amount: amount,
     due_date: '2026-01-01T00:00:00.000Z',
+    spent_on: '2026-01-01',
     paid_by: paidBy,
     split_type: 'equal',
     created_by: paidBy,

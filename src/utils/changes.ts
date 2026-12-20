@@ -20,6 +20,8 @@ export type SavedData = Collections & Pick<AppState, 'currentUser' | 'currentGro
 export interface Change {
   /** Drop every existing split of these expenses before adding `put.splits` */
   clearSplitsOf?: string[];
+  /** Delete a group and everything that belongs to it */
+  deleteGroup?: string;
   remove?: Partial<Record<CollectionName, string[]>>;
   put?: { [K in CollectionName]?: Collections[K][string][] };
   currentUser?: User;
@@ -28,6 +30,20 @@ export interface Change {
 
 export function applyChange<T extends SavedData>(data: T, change: Change): T {
   const next: SavedData = { ...data };
+
+  if (change.deleteGroup) {
+    const groupId = change.deleteGroup;
+    const keep = <V>(items: Record<string, V>, test: (item: V) => boolean) =>
+      Object.fromEntries(Object.entries(items).filter(([, item]) => test(item)));
+    next.groups = keep(next.groups, g => g.id !== groupId);
+    next.memberships = keep(next.memberships, m => m.group_id !== groupId);
+    next.expenses = keep(next.expenses, e => e.group_id !== groupId);
+    next.transactions = keep(next.transactions, t => t.group_id !== groupId);
+    next.splits = keep(next.splits, s => data.expenses[s.expense_id]?.group_id !== groupId);
+    // People added by name exist only for their groups
+    const stillMembers = new Set(Object.values(next.memberships).map(m => m.user_id));
+    next.users = keep(next.users, u => !u.is_offline || stillMembers.has(u.id));
+  }
 
   if (change.clearSplitsOf) {
     const expenseIds = new Set(change.clearSplitsOf);

@@ -44,6 +44,7 @@ export interface Expense {
   total_amount: number; // Decimal
   due_date: string;
   recurrence?: string | null; // Null for non-recurring, enum for recurring (e.g., 'monthly', 'weekly')
+  spent_on: string; // Calendar day of the expense, YYYY-MM-DD
   paid_by: string; // Foreign key to User - who paid for the expense
   split_type: SplitType;
   created_by: string; // Foreign key to User - who entered the expense

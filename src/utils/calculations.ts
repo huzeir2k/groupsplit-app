@@ -212,7 +212,9 @@ export function getGroupExpenses(
 ): Expense[] {
   return Object.values(allExpenses)
     .filter(expense => expense.group_id === groupId)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    .sort(
+      (a, b) => b.spent_on.localeCompare(a.spent_on) || b.created_at.localeCompare(a.created_at)
+    );
 }
 
 /**
@@ -239,17 +241,6 @@ export function formatCurrency(
     style: 'currency',
     currency,
   }).format(amount);
-}
-
-/**
- * Format date to readable string
- */
-export function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 /**

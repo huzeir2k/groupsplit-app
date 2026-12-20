@@ -1,4 +1,5 @@
 import AmountField from '@/components/AmountField';
+import DateField from '@/components/DateField';
 import SelectField from '@/components/SelectField';
 import { useCurrentUser } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
@@ -13,6 +14,7 @@ import {
 } from '@/src/utils/calculations';
 import { getCurrencySymbol, getDecimals } from '@/src/utils/currencies';
 import { parseAmount } from '@/src/utils/amount';
+import { toDateOnly } from '@/src/utils/dates';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -62,6 +64,7 @@ export default function ExpenseForm({
 
   const [title, setTitle] = useState(initialExpense?.title ?? '');
   const [amount, setAmount] = useState(initialExpense ? String(initialExpense.total_amount) : '');
+  const [spentOn, setSpentOn] = useState(initialExpense?.spent_on ?? toDateOnly(new Date()));
   const [paidBy, setPaidBy] = useState(initialExpense?.paid_by ?? currentUser?.id ?? members[0]?.id ?? '');
   const [splitType, setSplitType] = useState<SplitType>(initialExpense?.split_type ?? 'equal');
   const [included, setIncluded] = useState<Set<string>>(initialIncluded);
@@ -130,6 +133,7 @@ export default function ExpenseForm({
       title: title.trim(),
       total_amount: expenseAmount,
       due_date: initialExpense?.due_date ?? now,
+      spent_on: spentOn,
       paid_by: paidBy,
       split_type: splitType,
       created_by: initialExpense?.created_by ?? currentUser.id,
@@ -151,6 +155,7 @@ export default function ExpenseForm({
     if (saved && !isEditing) {
       setTitle('');
       setAmount('');
+      setSpentOn(toDateOnly(new Date()));
       setValues({});
       setSplitType('equal');
       setIncluded(new Set(members.map(m => m.id)));
@@ -178,6 +183,8 @@ export default function ExpenseForm({
         error={amountError}
         editable={!loading}
       />
+
+      <DateField label="Date" value={spentOn} onChange={setSpentOn} disabled={loading} />
 
       <SelectField<User>
         label="Paid By"

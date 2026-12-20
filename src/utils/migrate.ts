@@ -2,6 +2,7 @@ import { Expense, Split, Transaction } from '../types';
 import { calculateEqualSplits, getGroupMembers } from './calculations';
 import { SavedData } from './changes';
 import { getDecimals } from './currencies';
+import { toDateOnly } from './dates';
 
 /**
  * Round shares to whole units so they add up to exactly `total`.
@@ -48,6 +49,11 @@ export function migrateData(data: SavedData): SavedData {
     if (!saved.paid_by || !saved.split_type) {
       expense.paid_by = saved.paid_by ?? saved.created_by;
       expense.split_type = saved.split_type ?? 'equal';
+      changed = true;
+    }
+
+    if (!saved.spent_on) {
+      expense.spent_on = toDateOnly(new Date(saved.created_at));
       changed = true;
     }
 

@@ -8,7 +8,8 @@ import {
   useUserName,
 } from '@/src/hooks';
 import { balanceColor, colors, common } from '@/src/theme';
-import { formatCurrency, formatDate } from '@/src/utils/calculations';
+import { formatCurrency } from '@/src/utils/calculations';
+import { formatDate } from '@/src/utils/dates';
 import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -118,7 +119,7 @@ export default function DashboardScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={common.rowTitle}>{expense.title}</Text>
                   <Text style={common.rowSubtitle}>
-                    {nameOf(expense.paid_by)} paid · {formatDate(expense.created_at)}
+                    {nameOf(expense.paid_by)} paid · {formatDate(expense.spent_on)}
                   </Text>
                 </View>
                 <Text style={common.rowValue}>{formatCurrency(expense.total_amount, group.currency)}</Text>

@@ -50,6 +50,9 @@ interface AppContextType {
   setCurrentGroup: (groupId: string) => Promise<boolean>;
   /** Create a group and switch to it */
   createGroup: (group: Group, ownerMembership: Membership) => Promise<boolean>;
+  updateGroup: (group: Group) => Promise<boolean>;
+  /** Delete a group with all its data, then switch to `nextGroupId` */
+  deleteGroup: (groupId: string, nextGroupId: string | null) => Promise<boolean>;
   addMember: (user: User, membership: Membership) => Promise<boolean>;
   removeMembership: (membershipId: string) => Promise<boolean>;
   saveExpenseWithSplits: (expense: Expense, splits: Split[]) => Promise<boolean>;
@@ -99,6 +102,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         put: { groups: [group], memberships: [ownerMembership] },
         currentGroupId: group.id,
       }),
+    updateGroup: group => save({ put: { groups: [group] } }),
+    deleteGroup: (groupId, nextGroupId) =>
+      save({ deleteGroup: groupId, currentGroupId: nextGroupId }),
     addMember: (user, membership) => save({ put: { users: [user], memberships: [membership] } }),
     removeMembership: membershipId => save({ remove: { memberships: [membershipId] } }),
     saveExpenseWithSplits: (expense, splits) =>

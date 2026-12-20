@@ -7,7 +7,8 @@ import {
 } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { SettlementDetail, Transaction } from '@/src/types';
-import { calculateSettlements, formatCurrency, formatDate } from '@/src/utils/calculations';
+import { calculateSettlements, formatCurrency } from '@/src/utils/calculations';
+import { formatDate } from '@/src/utils/dates';
 import { confirmAction } from '@/src/utils/alerts';
 import { getDecimals } from '@/src/utils/currencies';
 import { getMethodLabel } from '@/src/utils/payments';

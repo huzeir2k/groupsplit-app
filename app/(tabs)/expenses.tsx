@@ -1,7 +1,8 @@
 import ScreenHeader from '@/components/ScreenHeader';
 import { useCurrentGroup, useGroupExpenses, useUserName } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
-import { formatCurrency, formatDate } from '@/src/utils/calculations';
+import { formatCurrency } from '@/src/utils/calculations';
+import { formatDate } from '@/src/utils/dates';
 import { router } from 'expo-router';
 import React from 'react';
 import { FlatList, Text, TouchableOpacity, View } from 'react-native';
@@ -46,7 +47,7 @@ export default function ExpensesScreen() {
                 {nameOf(item.paid_by)} paid · {SPLIT_LABELS[item.split_type]}
               </Text>
               <Text style={[common.rowSubtitle, { color: colors.textFaint }]}>
-                {formatDate(item.created_at)}
+                {formatDate(item.spent_on)}
               </Text>
             </View>
             <Text style={common.rowValue}>{formatCurrency(item.total_amount, group.currency)}</Text>

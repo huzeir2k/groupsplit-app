@@ -11,6 +11,7 @@ import { colors, common } from '@/src/theme';
 import { Membership, User } from '@/src/types';
 import { generateId } from '@/src/utils/calculations';
 import { showAlert, confirmAction } from '@/src/utils/alerts';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -108,6 +109,11 @@ export default function MembersScreen() {
                     <Text style={common.rowSubtitle}>Added by name</Text>
                   ) : null}
                 </View>
+                {isMe && (
+                  <TouchableOpacity onPress={() => router.push('/profile')} hitSlop={10}>
+                    <Text style={styles.editText}>Edit</Text>
+                  </TouchableOpacity>
+                )}
                 {!isMe && member.is_offline && (
                   <TouchableOpacity onPress={() => handleRemove(member)} hitSlop={10}>
                     <Text style={styles.removeText}>Remove</Text>
@@ -160,6 +166,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: colors.primary,
+  },
+  editText: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '600',
   },
   removeText: {
     color: colors.negative,
