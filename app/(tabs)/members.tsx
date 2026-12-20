@@ -1,3 +1,4 @@
+import FormScreen from '@/components/FormScreen';
 import ScreenHeader from '@/components/ScreenHeader';
 import {
   useApp,
@@ -13,7 +14,7 @@ import { generateId } from '@/src/utils/calculations';
 import { showAlert, confirmAction } from '@/src/utils/alerts';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function MembersScreen() {
   const { state, addMember, removeMembership } = useApp();
@@ -89,7 +90,7 @@ export default function MembersScreen() {
     <View style={common.screen}>
       <ScreenHeader title="Members" subtitle={`${members.length} in ${group.name}`} />
 
-      <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
+      <FormScreen>
         <View style={common.card}>
           {members.map((member, index) => {
             const isMe = member.id === currentUser.id;
@@ -130,7 +131,7 @@ export default function MembersScreen() {
         </Text>
         <View style={styles.addRow}>
           <TextInput
-            style={[common.input, { flex: 1 }]}
+            style={[common.input, { flex: 1, minWidth: 0 }]}
             placeholder="Name"
             placeholderTextColor={colors.textFaint}
             value={newName}
@@ -147,7 +148,7 @@ export default function MembersScreen() {
             <Text style={common.buttonText}>Add</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </FormScreen>
     </View>
   );
 }
@@ -160,7 +161,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
   avatarText: {
     fontSize: 16,

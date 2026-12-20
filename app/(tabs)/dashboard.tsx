@@ -21,6 +21,11 @@ function describeBalance(amount: number, currency: string, isYou: boolean): stri
   return 'settled up';
 }
 
+/** Keep large totals on one line: a number broken in two is easy to misread */
+function valueSize(text: string) {
+  return { fontSize: text.length <= 8 ? 24 : text.length <= 10 ? 18 : 14 };
+}
+
 export default function DashboardScreen() {
   const group = useCurrentGroup();
   const currentUser = useCurrentUser();
@@ -40,6 +45,8 @@ export default function DashboardScreen() {
 
   const totalSpent = expenses.reduce((sum, exp) => sum + exp.total_amount, 0);
   const myBalance = currentUser ? balances[currentUser.id] ?? 0 : 0;
+  const totalText = formatCurrency(totalSpent, group.currency);
+  const myBalanceText = formatCurrency(Math.abs(myBalance), group.currency);
   const anyoneOwes = Object.values(balances).some(b => Math.round(b * 100) !== 0);
 
   return (
@@ -54,7 +61,7 @@ export default function DashboardScreen() {
         <View style={styles.twoColumn}>
           <View style={[common.card, styles.column]}>
             <Text style={styles.cardTitle}>Total Spent</Text>
-            <Text style={styles.cardValue}>{formatCurrency(totalSpent, group.currency)}</Text>
+            <Text style={[styles.cardValue, valueSize(totalText)]}>{totalText}</Text>
             <Text style={styles.cardSubtitle}>
               {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
             </Text>
@@ -62,8 +69,8 @@ export default function DashboardScreen() {
 
           <View style={[common.card, styles.column]}>
             <Text style={styles.cardTitle}>Your Balance</Text>
-            <Text style={[styles.cardValue, { color: balanceColor(myBalance) }]}>
-              {formatCurrency(Math.abs(myBalance), group.currency)}
+            <Text style={[styles.cardValue, valueSize(myBalanceText), { color: balanceColor(myBalance) }]}>
+              {myBalanceText}
             </Text>
             <Text style={styles.cardSubtitle}>
               {Math.round(myBalance * 100) > 0
@@ -151,7 +158,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   cardValue: {
-    fontSize: 24,
+    lineHeight: 30,
     fontWeight: 'bold',
     color: colors.text,
   },
@@ -161,6 +168,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   balanceText: {
+    flexShrink: 0,
+    textAlign: 'right',
     fontSize: 15,
     fontWeight: '600',
   },

@@ -1,10 +1,11 @@
+import FormScreen from '@/components/FormScreen';
 import { useApp, useGroupMembers, useUserGroups } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { confirmAction } from '@/src/utils/alerts';
 import { goBackOr } from '@/src/utils/navigation';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function EditGroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,11 +49,7 @@ export default function EditGroupScreen() {
     );
 
   return (
-    <ScrollView
-      style={common.screen}
-      contentContainerStyle={[common.content, { gap: 16 }]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <FormScreen contentStyle={{ gap: 16 }}>
       <View>
         <Text style={common.label}>Group Name</Text>
         <TextInput
@@ -78,6 +75,6 @@ export default function EditGroupScreen() {
       <TouchableOpacity style={common.dangerButton} onPress={handleDelete}>
         <Text style={common.dangerButtonText}>Delete Group</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </FormScreen>
   );
 }

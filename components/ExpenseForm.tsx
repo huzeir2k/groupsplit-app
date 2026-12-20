@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     borderColor: colors.inputBorder,
     borderRadius: 6,
     paddingHorizontal: 8,
-    minWidth: 100,
+    width: 110,
   },
   valueAffix: {
     fontSize: 15,
@@ -348,6 +348,7 @@ const styles = StyleSheet.create({
   },
   valueInput: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 6,
     paddingHorizontal: 4,
     fontSize: 15,

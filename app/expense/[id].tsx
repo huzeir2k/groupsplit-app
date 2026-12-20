@@ -1,4 +1,5 @@
 import ExpenseForm from '@/components/ExpenseForm';
+import FormScreen from '@/components/FormScreen';
 import { useApp, useExpenseSplits, useGroupMembers } from '@/src/hooks';
 import { common } from '@/src/theme';
 import { Expense, Split } from '@/src/types';
@@ -7,7 +8,7 @@ import { formatDate } from '@/src/utils/dates';
 import { goBackOr } from '@/src/utils/navigation';
 import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 
 export default function EditExpenseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +39,7 @@ export default function EditExpenseScreen() {
   };
 
   return (
-    <ScrollView style={common.screen} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
+    <FormScreen>
       <Text style={[common.rowSubtitle, { marginBottom: 16 }]}>
         Added {formatDate(expense.created_at)}
       </Text>
@@ -53,6 +54,6 @@ export default function EditExpenseScreen() {
       <TouchableOpacity style={[common.dangerButton, { marginTop: 12 }]} onPress={handleDelete}>
         <Text style={common.dangerButtonText}>Delete Expense</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </FormScreen>
   );
 }

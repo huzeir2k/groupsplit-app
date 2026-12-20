@@ -1,9 +1,10 @@
+import FormScreen from '@/components/FormScreen';
 import { useApp } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { goBackOr } from '@/src/utils/navigation';
 import { Redirect } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function ProfileScreen() {
   const { state, saveCurrentUser } = useApp();
@@ -23,11 +24,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView
-      style={common.screen}
-      contentContainerStyle={[common.content, { gap: 16 }]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <FormScreen contentStyle={{ gap: 16 }}>
       <View>
         <Text style={common.label}>Your Name</Text>
         <TextInput
@@ -46,6 +43,6 @@ export default function ProfileScreen() {
       >
         <Text style={common.buttonText}>Save</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </FormScreen>
   );
 }

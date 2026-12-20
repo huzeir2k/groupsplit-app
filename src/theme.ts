@@ -124,6 +124,7 @@ export const common = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
@@ -132,6 +133,8 @@ export const common = StyleSheet.create({
     borderBottomWidth: 0,
   },
   rowTitle: {
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 16,
     fontWeight: '500',
     color: colors.text,

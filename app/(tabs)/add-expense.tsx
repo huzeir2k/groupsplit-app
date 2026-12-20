@@ -1,4 +1,5 @@
 import ExpenseForm from '@/components/ExpenseForm';
+import FormScreen from '@/components/FormScreen';
 import ScreenHeader from '@/components/ScreenHeader';
 import { useApp, useCurrentGroup, useGroupMembers } from '@/src/hooks';
 import { common } from '@/src/theme';
@@ -6,7 +7,7 @@ import { Expense, Split } from '@/src/types';
 import { router } from 'expo-router';
 import { showAlert } from '@/src/utils/alerts';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 
 export default function AddExpenseScreen() {
   const { saveExpenseWithSplits } = useApp();
@@ -31,7 +32,7 @@ export default function AddExpenseScreen() {
   return (
     <View style={common.screen}>
       <ScreenHeader title="Add Expense" subtitle={group.name} />
-      <ScrollView contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
+      <FormScreen>
         {members.length < 2 && (
           <View style={[common.card, { gap: 10 }]}>
             <Text style={common.rowSubtitle}>
@@ -50,7 +51,7 @@ export default function AddExpenseScreen() {
           submitLabel="Add Expense"
           onSubmit={handleSubmit}
         />
-      </ScrollView>
+      </FormScreen>
     </View>
   );
 }

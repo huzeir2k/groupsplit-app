@@ -1,4 +1,5 @@
 import CreateGroupForm from '@/components/CreateGroupForm';
+import FormScreen from '@/components/FormScreen';
 import { useApp } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { User } from '@/src/types';
@@ -6,7 +7,7 @@ import { generateId } from '@/src/utils/calculations';
 import { router } from 'expo-router';
 import { showAlert } from '@/src/utils/alerts';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function OnboardingScreen() {
@@ -35,7 +36,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <FormScreen style={styles.container} contentStyle={styles.scrollContent}>
         <View style={styles.stepIndicator}>
           <View style={[styles.step, step === 'user' && styles.stepActive]} />
           <View style={[styles.step, step === 'group' && styles.stepActive]} />
@@ -81,7 +82,7 @@ export default function OnboardingScreen() {
         ) : (
           <CreateGroupForm onCreated={() => router.replace('/(tabs)/dashboard')} />
         )}
-      </ScrollView>
+      </FormScreen>
     </SafeAreaView>
   );
 }

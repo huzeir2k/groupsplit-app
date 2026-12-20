@@ -1,10 +1,11 @@
 import CreateGroupForm from '@/components/CreateGroupForm';
+import FormScreen from '@/components/FormScreen';
 import { useApp, useUserGroups } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { goBackOr } from '@/src/utils/navigation';
 import { router } from 'expo-router';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 
 export default function GroupsScreen() {
   const { state, setCurrentGroup } = useApp();
@@ -18,7 +19,7 @@ export default function GroupsScreen() {
   };
 
   return (
-    <ScrollView style={common.screen} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
+    <FormScreen>
       <View style={common.card}>
         {groups.map((group, index) => {
           const isCurrent = group.id === state.currentGroupId;
@@ -51,6 +52,6 @@ export default function GroupsScreen() {
 
       <Text style={common.sectionTitle}>New group</Text>
       <CreateGroupForm submitLabel="Create and switch" onCreated={() => goBackOr('/(tabs)/dashboard')} />
-    </ScrollView>
+    </FormScreen>
   );
 }

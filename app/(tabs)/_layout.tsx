@@ -3,6 +3,7 @@ import { colors } from '@/src/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
+import { Platform } from 'react-native';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -26,7 +27,11 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarStyle: { borderTopColor: colors.border },
+        tabBarStyle: {
+          borderTopColor: colors.border,
+          // Browsers draw the labels taller and clip them at the default height
+          ...(Platform.OS === 'web' ? { height: 60 } : null),
+        },
       }}
     >
       <Tabs.Screen name="dashboard" options={{ title: 'Dashboard', tabBarIcon: tabIcon('home') }} />

@@ -1,4 +1,5 @@
 import AmountField from '@/components/AmountField';
+import FormScreen from '@/components/FormScreen';
 import SelectField from '@/components/SelectField';
 import { useApp, useCurrentGroup, useGroupBalances, useGroupMembers, useUserName } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
@@ -10,7 +11,7 @@ import { goBackOr } from '@/src/utils/navigation';
 import { PAYMENT_METHODS } from '@/src/utils/payments';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function PaymentScreen() {
   const params = useLocalSearchParams<{ from?: string; to?: string; amount?: string }>();
@@ -72,11 +73,7 @@ export default function PaymentScreen() {
   };
 
   return (
-    <ScrollView
-      style={common.screen}
-      contentContainerStyle={[common.content, { gap: 16 }]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <FormScreen contentStyle={{ gap: 16 }}>
       <SelectField<User>
         label="Who paid?"
         placeholder="Select a member"
@@ -140,6 +137,6 @@ export default function PaymentScreen() {
       >
         <Text style={common.buttonText}>{loading ? 'Saving...' : 'Record Payment'}</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </FormScreen>
   );
 }
