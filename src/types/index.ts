@@ -81,35 +81,12 @@ export interface Transaction {
 }
 
 /**
- * Settlement type - Periodic settlement/payout record
- */
-export interface Settlement {
-  id: string; // UUID
-  group_id: string; // Foreign key to Group
-  total_amount: number; // Decimal
-  payout_method: string; // e.g., 'split_equally', 'proportional'
-  status: 'pending' | 'completed' | 'failed';
-}
-
-/**
  * Settlement detail - Individual settlement entry showing who owes whom
  */
 export interface SettlementDetail {
   from_user_id: string;
   to_user_id: string;
   amount: number;
-}
-
-/**
- * Invite type - Group invite with unique code
- */
-export interface Invite {
-  id: string; // UUID
-  group_id: string; // Foreign key to Group
-  code: string; // Unique invite code (6 alphanumeric)
-  created_by: string; // Foreign key to User (who created the invite)
-  created_at: string;
-  expires_at?: string | null; // Optional expiration date
 }
 
 /**
@@ -129,8 +106,6 @@ export interface AppState {
   expenses: Record<string, Expense>;
   splits: Record<string, Split>;
   transactions: Record<string, Transaction>;
-  settlements: Record<string, Settlement>;
-  invites: Record<string, Invite>;
   
   // Loading and error states
   isLoading: boolean;

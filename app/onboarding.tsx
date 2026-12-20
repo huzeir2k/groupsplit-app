@@ -10,7 +10,7 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function OnboardingScreen() {
-  const { state, setCurrentUser, saveUser } = useApp();
+  const { state, saveCurrentUser } = useApp();
   // Someone who set up a user but never finished creating a group resumes at step 2
   const [step, setStep] = useState<'user' | 'group'>(state.currentUser ? 'group' : 'user');
   const [userName, setUserName] = useState('');
@@ -30,9 +30,7 @@ export default function OnboardingScreen() {
       created_at: new Date().toISOString(),
     };
 
-    await saveUser(newUser);
-    await setCurrentUser(newUser);
-    setStep('group');
+    if (await saveCurrentUser(newUser)) setStep('group');
   };
 
   return (

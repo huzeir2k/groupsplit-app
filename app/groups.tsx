@@ -13,8 +13,7 @@ export default function GroupsScreen() {
     Object.values(state.memberships).filter(m => m.group_id === groupId).length;
 
   const selectGroup = async (groupId: string) => {
-    await setCurrentGroup(groupId);
-    router.back();
+    if (await setCurrentGroup(groupId)) router.back();
   };
 
   return (

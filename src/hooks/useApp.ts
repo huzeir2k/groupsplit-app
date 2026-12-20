@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Expense, Group, Membership, Split, Transaction, User } from '../types';
 import { calculateBalances, getGroupExpenses, getGroupMembers } from '../utils/calculations';
+import { getDecimals } from '../utils/currencies';
 
 /**
  * Hook to get the current group
@@ -13,11 +14,11 @@ export function useCurrentGroup(): Group | null {
 }
 
 /**
- * Hook to get all members in the current group, in the order they joined
+ * Hook to get a group's members in the order they joined (default: current group)
  */
-export function useGroupMembers(): User[] {
+export function useGroupMembers(forGroupId?: string): User[] {
   const { state } = useApp();
-  const groupId = state.currentGroupId;
+  const groupId = forGroupId ?? state.currentGroupId;
   return useMemo(() => {
     if (!groupId) return [];
     return getGroupMembers(state.memberships, groupId)
@@ -85,15 +86,17 @@ export function useGroupBalances(): Record<string, number> {
   const members = useGroupMembers();
   const expenses = useGroupExpenses();
   const transactions = useGroupTransactions();
+  const decimals = getDecimals(useCurrentGroup()?.currency);
   return useMemo(
     () =>
       calculateBalances(
         expenses,
         Object.values(state.splits),
         transactions,
-        members.map(m => m.id)
+        members.map(m => m.id),
+        decimals
       ),
-    [expenses, state.splits, transactions, members]
+    [expenses, state.splits, transactions, members, decimals]
   );
 }
 
@@ -130,15 +133,4 @@ export function useUserGroups(): Group[] {
       .filter((group): group is Group => group !== undefined)
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
   }, [currentUser, state.memberships, state.groups]);
-}
-
-/**
- * Hook to get loading and error states
- */
-export function useAppState() {
-  const { state } = useApp();
-  return {
-    isLoading: state.isLoading,
-    error: state.error,
-  };
 }

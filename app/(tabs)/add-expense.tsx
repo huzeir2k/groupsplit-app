@@ -14,8 +14,9 @@ export default function AddExpenseScreen() {
   const members = useGroupMembers();
 
   const handleSubmit = async (expense: Expense, splits: Split[]) => {
-    await saveExpenseWithSplits(expense, splits);
-    showAlert('Added', `"${expense.title}" was added.`);
+    const saved = await saveExpenseWithSplits(expense, splits);
+    if (saved) showAlert('Added', `"${expense.title}" was added.`);
+    return saved;
   };
 
   if (!group) {

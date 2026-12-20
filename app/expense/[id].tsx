@@ -8,13 +8,19 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
+/** There is nothing to go back to when the page was opened directly by URL */
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(tabs)/expenses');
+}
+
 export default function EditExpenseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, saveExpenseWithSplits, deleteExpense } = useApp();
   const expense = id ? state.expenses[id] : undefined;
   const group = expense ? state.groups[expense.group_id] : undefined;
   const splits = useExpenseSplits(id);
-  const members = useGroupMembers();
+  const members = useGroupMembers(expense?.group_id);
 
   if (!expense || !group) {
     return (
@@ -25,14 +31,14 @@ export default function EditExpenseScreen() {
   }
 
   const handleSubmit = async (updated: Expense, newSplits: Split[]) => {
-    await saveExpenseWithSplits(updated, newSplits);
-    router.back();
+    const saved = await saveExpenseWithSplits(updated, newSplits);
+    if (saved) goBack();
+    return saved;
   };
 
   const handleDelete = () => {
     confirmAction('Delete expense', `Delete "${expense.title}"? This can't be undone.`, 'Delete', async () => {
-      router.back();
-      await deleteExpense(expense.id);
+      if (await deleteExpense(expense.id)) goBack();
     });
   };
 

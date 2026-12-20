@@ -1,3 +1,4 @@
+import LoadGate from '@/components/LoadGate';
 import { AppProvider } from '@/src/context/AppContext';
 import { colors } from '@/src/theme';
 import { Stack } from 'expo-router';
@@ -8,30 +9,32 @@ export default function RootLayout() {
   return (
     <AppProvider>
       <StatusBar style="dark" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          headerTintColor: colors.primary,
-          headerTitleStyle: { color: colors.text },
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="expense/[id]"
-          options={{ headerShown: true, title: 'Edit Expense' }}
-        />
-        <Stack.Screen
-          name="settle-up"
-          options={{ headerShown: true, title: 'Settle Up', presentation: 'modal' }}
-        />
-        <Stack.Screen
-          name="groups"
-          options={{ headerShown: true, title: 'Your Groups', presentation: 'modal' }}
-        />
-      </Stack>
+      <LoadGate>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            headerTintColor: colors.primary,
+            headerTitleStyle: { color: colors.text },
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="index" />
+          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="expense/[id]"
+            options={{ headerShown: true, title: 'Edit Expense' }}
+          />
+          <Stack.Screen
+            name="settle-up"
+            options={{ headerShown: true, title: 'Settle Up', presentation: 'modal' }}
+          />
+          <Stack.Screen
+            name="groups"
+            options={{ headerShown: true, title: 'Your Groups', presentation: 'modal' }}
+          />
+        </Stack>
+      </LoadGate>
     </AppProvider>
   );
 }

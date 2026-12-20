@@ -6,11 +6,12 @@ import {
   calculateEqualSplits,
   calculateExactSplits,
   calculatePercentSplits,
+  formatCurrency,
   generateId,
   SplitResult,
 } from '@/src/utils/calculations';
-import { getCurrencySymbol } from '@/src/utils/currencies';
-import { showAlert } from '@/src/utils/alerts';
+import { getCurrencySymbol, getDecimals } from '@/src/utils/currencies';
+import { parseAmount } from '@/src/utils/amount';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -20,7 +21,7 @@ interface ExpenseFormProps {
   initialExpense?: Expense;
   initialSplits?: Split[];
   submitLabel: string;
-  onSubmit: (expense: Expense, splits: Split[]) => Promise<void>;
+  onSubmit: (expense: Expense, splits: Split[]) => Promise<boolean>;
 }
 
 const SPLIT_TYPES: { value: SplitType; label: string }[] = [
@@ -28,10 +29,6 @@ const SPLIT_TYPES: { value: SplitType; label: string }[] = [
   { value: 'exact', label: 'Exact' },
   { value: 'percent', label: '%' },
 ];
-
-function parseAmount(text: string): number {
-  return parseFloat(text.replace(',', '.'));
-}
 
 export default function ExpenseForm({
   group,
@@ -72,8 +69,12 @@ export default function ExpenseForm({
   const [loading, setLoading] = useState(false);
 
   const symbol = getCurrencySymbol(group.currency);
-  const expenseAmount = parseAmount(amount);
-  const amountValid = !isNaN(expenseAmount) && expenseAmount > 0;
+  const decimals = getDecimals(group.currency);
+  const parsedAmount = parseAmount(amount, decimals);
+  const expenseAmount = parsedAmount.value ?? 0;
+  const amountValid = expenseAmount > 0;
+  const amountError =
+    parsedAmount.error ?? (amountValid ? undefined : 'Enter an amount above zero');
   const includedIds = members.filter(m => included.has(m.id)).map(m => m.id);
   const payer = members.find(m => m.id === paidBy);
 
@@ -82,20 +83,31 @@ export default function ExpenseForm({
     if (includedIds.length === 0) return { splits: {}, error: 'Choose at least one person' };
 
     if (splitType === 'equal') {
-      return { splits: calculateEqualSplits(expenseAmount, includedIds) };
+      return { splits: calculateEqualSplits(expenseAmount, includedIds, decimals) };
     }
     const parsed: Record<string, number> = {};
-    includedIds.forEach(id => {
-      parsed[id] = values[id]?.trim() ? parseAmount(values[id]) : 0;
-    });
+    for (const member of members) {
+      if (!included.has(member.id)) continue;
+      const text = values[member.id] ?? '';
+      const entry = text.trim() ? parseAmount(text, splitType === 'exact' ? decimals : 2) : { value: 0 };
+      if (entry.error !== undefined) return { splits: {}, error: `${member.name}: ${entry.error}` };
+      parsed[member.id] = entry.value;
+    }
     return splitType === 'exact'
-      ? calculateExactSplits(expenseAmount, parsed)
-      : calculatePercentSplits(expenseAmount, parsed);
+      ? calculateExactSplits(expenseAmount, parsed, decimals)
+      : calculatePercentSplits(expenseAmount, parsed, decimals);
     // includedIds is derived from `included` and `members`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amountValid, expenseAmount, splitType, values, included, members]);
+  }, [amountValid, expenseAmount, splitType, values, included, members, decimals]);
 
   const canSubmit = title.trim().length > 0 && amountValid && !!payer && !result.error && !loading;
+
+  const changeSplitType = (next: SplitType) => {
+    if (next === splitType) return;
+    setSplitType(next);
+    // $20 must not turn into 20%
+    setValues({});
+  };
 
   const toggleMember = (id: string) => {
     setIncluded(prev => {
@@ -109,45 +121,39 @@ export default function ExpenseForm({
   const handleSubmit = async () => {
     if (!canSubmit || !currentUser) return;
 
+    const now = new Date().toISOString();
+    const expenseId = initialExpense?.id ?? generateId();
+    const expense: Expense = {
+      ...initialExpense,
+      id: expenseId,
+      group_id: group.id,
+      title: title.trim(),
+      total_amount: expenseAmount,
+      due_date: initialExpense?.due_date ?? now,
+      paid_by: paidBy,
+      split_type: splitType,
+      created_by: initialExpense?.created_by ?? currentUser.id,
+      created_at: initialExpense?.created_at ?? now,
+    };
+
+    const splits: Split[] = Object.entries(result.splits).map(([userId, share]) => ({
+      id: generateId(),
+      expense_id: expenseId,
+      user_id: userId,
+      share_amount: share,
+      ...(splitType === 'percent' ? { percent: parseAmount(values[userId] ?? '').value ?? 0 } : {}),
+    }));
+
     setLoading(true);
-    try {
-      const now = new Date().toISOString();
-      const expenseId = initialExpense?.id ?? generateId();
-      const expense: Expense = {
-        ...initialExpense,
-        id: expenseId,
-        group_id: group.id,
-        title: title.trim(),
-        total_amount: Math.round(expenseAmount * 100) / 100,
-        due_date: initialExpense?.due_date ?? now,
-        paid_by: paidBy,
-        split_type: splitType,
-        created_by: initialExpense?.created_by ?? currentUser.id,
-        created_at: initialExpense?.created_at ?? now,
-      };
+    const saved = await onSubmit(expense, splits);
+    setLoading(false);
 
-      const splits: Split[] = Object.entries(result.splits).map(([userId, share]) => ({
-        id: generateId(),
-        expense_id: expenseId,
-        user_id: userId,
-        share_amount: share,
-        ...(splitType === 'percent' ? { percent: parseAmount(values[userId] ?? '0') } : {}),
-      }));
-
-      await onSubmit(expense, splits);
-
-      if (!isEditing) {
-        setTitle('');
-        setAmount('');
-        setValues({});
-        setSplitType('equal');
-        setIncluded(new Set(members.map(m => m.id)));
-      }
-    } catch (error) {
-      showAlert('Error', 'Failed to save expense. Please try again.');
-      console.error(error);
-    } finally {
-      setLoading(false);
+    if (saved && !isEditing) {
+      setTitle('');
+      setAmount('');
+      setValues({});
+      setSplitType('equal');
+      setIncluded(new Set(members.map(m => m.id)));
     }
   };
 
@@ -171,7 +177,7 @@ export default function ExpenseForm({
           <Text style={styles.currencySymbol}>{symbol}</Text>
           <TextInput
             style={styles.currencyField}
-            placeholder="0.00"
+            placeholder={decimals === 0 ? '0' : '0.00'}
             placeholderTextColor={colors.textFaint}
             value={amount}
             onChangeText={setAmount}
@@ -179,6 +185,7 @@ export default function ExpenseForm({
             editable={!loading}
           />
         </View>
+        {amount.trim() && amountError ? <Text style={styles.fieldError}>{amountError}</Text> : null}
       </View>
 
       <View>
@@ -202,7 +209,7 @@ export default function ExpenseForm({
             <TouchableOpacity
               key={t.value}
               style={[styles.segment, splitType === t.value && styles.segmentActive]}
-              onPress={() => setSplitType(t.value)}
+              onPress={() => changeSplitType(t.value)}
               disabled={loading}
             >
               <Text style={[styles.segmentText, splitType === t.value && styles.segmentTextActive]}>
@@ -251,7 +258,7 @@ export default function ExpenseForm({
                 </View>
               ) : (
                 <Text style={[common.rowValue, !isIncluded && { color: colors.textFaint }]}>
-                  {isIncluded && share !== undefined ? `${symbol}${share.toFixed(2)}` : '—'}
+                  {isIncluded && share !== undefined ? formatCurrency(share, group.currency) : '—'}
                 </Text>
               )}
             </View>
@@ -389,6 +396,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'right',
     color: colors.text,
+  },
+  fieldError: {
+    marginTop: 6,
+    fontSize: 14,
+    color: colors.negative,
   },
   splitError: {
     marginTop: 8,

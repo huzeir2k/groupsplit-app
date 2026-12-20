@@ -63,6 +63,10 @@ describe('calculateEqualSplits', () => {
     }
   });
 
+  it('splits yen into whole yen', () => {
+    expect(calculateEqualSplits(100, ['a', 'b', 'c'], 0)).toEqual({ a: 34, b: 33, c: 33 });
+  });
+
   it('returns nothing when there are no members', () => {
     expect(calculateEqualSplits(10, [])).toEqual({});
   });

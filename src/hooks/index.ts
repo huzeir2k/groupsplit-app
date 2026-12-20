@@ -1,6 +1,5 @@
 export { useApp } from '../context/AppContext';
 export {
-  useAppState,
   useCurrentGroup,
   useCurrentUser,
   useExpenseSplits,

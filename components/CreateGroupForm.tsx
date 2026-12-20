@@ -17,7 +17,7 @@ interface CreateGroupFormProps {
  * Creates a group owned by the current user and makes it the current group.
  */
 export default function CreateGroupForm({ submitLabel = 'Create Group', onCreated }: CreateGroupFormProps) {
-  const { state, addGroup, addMembership, setCurrentGroup } = useApp();
+  const { state, createGroup } = useApp();
   const [groupName, setGroupName] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
@@ -37,34 +37,28 @@ export default function CreateGroupForm({ submitLabel = 'Create Group', onCreate
       return;
     }
 
-    setLoading(true);
-    try {
-      const now = new Date().toISOString();
-      const group: Group = {
-        id: generateId(),
-        name,
-        currency,
-        owner_id: currentUserId,
-        created_at: now,
-      };
-      const membership: Membership = {
-        id: generateId(),
-        user_id: currentUserId,
-        group_id: group.id,
-        role: 'owner',
-        joined_at: now,
-      };
+    const now = new Date().toISOString();
+    const group: Group = {
+      id: generateId(),
+      name,
+      currency,
+      owner_id: currentUserId,
+      created_at: now,
+    };
+    const membership: Membership = {
+      id: generateId(),
+      user_id: currentUserId,
+      group_id: group.id,
+      role: 'owner',
+      joined_at: now,
+    };
 
-      await addGroup(group);
-      await addMembership(membership);
-      await setCurrentGroup(group.id);
+    setLoading(true);
+    const saved = await createGroup(group, membership);
+    setLoading(false);
+    if (saved) {
       setGroupName('');
       onCreated(group);
-    } catch (error) {
-      showAlert('Error', 'Failed to create group. Please try again.');
-      console.error(error);
-    } finally {
-      setLoading(false);
     }
   };
 

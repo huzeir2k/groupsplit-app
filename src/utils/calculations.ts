@@ -1,26 +1,15 @@
 import { Expense, Membership, SettlementDetail, Split, Transaction } from '../types';
 
 /**
- * Money math is done in integer cents to avoid floating point drift.
+ * Money math is done in whole units of the currency's smallest coin (cents, or
+ * whole yen) to avoid floating point drift. `decimals` comes from getDecimals().
  */
-export function toCents(amount: number): number {
-  return Math.round(amount * 100);
+export function toCents(amount: number, decimals: number = 2): number {
+  return Math.round(amount * 10 ** decimals);
 }
 
-export function fromCents(cents: number): number {
-  return cents / 100;
-}
-
-/**
- * Generate a unique 6-character alphanumeric invite code
- */
-export function generateInviteCode(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return code;
+export function fromCents(cents: number, decimals: number = 2): number {
+  return cents / 10 ** decimals;
 }
 
 export interface SplitResult {
@@ -34,19 +23,20 @@ export interface SplitResult {
  */
 export function calculateEqualSplits(
   expenseAmount: number,
-  memberIds: string[]
+  memberIds: string[],
+  decimals: number = 2
 ): Record<string, number> {
   const splits: Record<string, number> = {};
   if (memberIds.length === 0) return splits;
 
-  const totalCents = toCents(expenseAmount);
+  const totalCents = toCents(expenseAmount, decimals);
   const base = Math.floor(totalCents / memberIds.length);
   let remainder = totalCents - base * memberIds.length;
 
   memberIds.forEach(memberId => {
     const extra = remainder > 0 ? 1 : 0;
     remainder -= extra;
-    splits[memberId] = fromCents(base + extra);
+    splits[memberId] = fromCents(base + extra, decimals);
   });
 
   return splits;
@@ -57,7 +47,8 @@ export function calculateEqualSplits(
  */
 export function calculateExactSplits(
   expenseAmount: number,
-  amounts: Record<string, number>
+  amounts: Record<string, number>,
+  decimals: number = 2
 ): SplitResult {
   const splits: Record<string, number> = {};
   let sumCents = 0;
@@ -66,15 +57,15 @@ export function calculateExactSplits(
     if (isNaN(amount) || amount < 0) {
       return { splits: {}, error: 'Amounts must be zero or more' };
     }
-    const cents = toCents(amount);
+    const cents = toCents(amount, decimals);
     sumCents += cents;
-    splits[memberId] = fromCents(cents);
+    splits[memberId] = fromCents(cents, decimals);
   }
 
-  const diff = toCents(expenseAmount) - sumCents;
+  const diff = toCents(expenseAmount, decimals) - sumCents;
   if (diff !== 0) {
     const label = diff > 0 ? 'left to assign' : 'over the total';
-    return { splits, error: `${fromCents(Math.abs(diff)).toFixed(2)} ${label}` };
+    return { splits, error: `${fromCents(Math.abs(diff), decimals).toFixed(decimals)} ${label}` };
   }
   return { splits };
 }
@@ -85,7 +76,8 @@ export function calculateExactSplits(
  */
 export function calculatePercentSplits(
   expenseAmount: number,
-  percents: Record<string, number>
+  percents: Record<string, number>,
+  decimals: number = 2
 ): SplitResult {
   const entries = Object.entries(percents);
   // Work in hundredths of a percent to compare exactly
@@ -103,7 +95,7 @@ export function calculatePercentSplits(
     return { splits: {}, error: `${Math.abs(diff)}% ${label}` };
   }
 
-  const totalCents = toCents(expenseAmount);
+  const totalCents = toCents(expenseAmount, decimals);
   const centsById: Record<string, number> = {};
   let assigned = 0;
   for (const [memberId, pct] of entries) {
@@ -123,7 +115,7 @@ export function calculatePercentSplits(
 
   const splits: Record<string, number> = {};
   for (const [memberId, cents] of Object.entries(centsById)) {
-    splits[memberId] = fromCents(cents);
+    splits[memberId] = fromCents(cents, decimals);
   }
   return { splits };
 }
@@ -135,7 +127,8 @@ export function calculateBalances(
   expenses: Expense[],
   splits: Split[],
   transactions: Transaction[],
-  memberIds: string[]
+  memberIds: string[],
+  decimals: number = 2
 ): Record<string, number> {
   const cents: Record<string, number> = {};
   memberIds.forEach(id => {
@@ -148,22 +141,22 @@ export function calculateBalances(
 
   const expenseIds = new Set(expenses.map(e => e.id));
 
-  expenses.forEach(expense => add(expense.paid_by, toCents(expense.total_amount)));
+  expenses.forEach(expense => add(expense.paid_by, toCents(expense.total_amount, decimals)));
 
   splits.forEach(split => {
     if (expenseIds.has(split.expense_id)) {
-      add(split.user_id, -toCents(split.share_amount));
+      add(split.user_id, -toCents(split.share_amount, decimals));
     }
   });
 
   transactions.forEach(tx => {
-    add(tx.user_id, toCents(tx.amount));
-    add(tx.to_user_id, -toCents(tx.amount));
+    add(tx.user_id, toCents(tx.amount, decimals));
+    add(tx.to_user_id, -toCents(tx.amount, decimals));
   });
 
   const balances: Record<string, number> = {};
   for (const [id, value] of Object.entries(cents)) {
-    balances[id] = fromCents(value);
+    balances[id] = fromCents(value, decimals);
   }
   return balances;
 }
@@ -172,15 +165,16 @@ export function calculateBalances(
  * Work out who should pay whom to settle all balances (greedy matching).
  */
 export function calculateSettlements(
-  balances: Record<string, number>
+  balances: Record<string, number>,
+  decimals: number = 2
 ): SettlementDetail[] {
   const debtors = Object.entries(balances)
-    .map(([id, amount]) => ({ id, cents: toCents(amount) }))
+    .map(([id, amount]) => ({ id, cents: toCents(amount, decimals) }))
     .filter(b => b.cents < 0)
     .sort((a, b) => a.cents - b.cents);
 
   const creditors = Object.entries(balances)
-    .map(([id, amount]) => ({ id, cents: toCents(amount) }))
+    .map(([id, amount]) => ({ id, cents: toCents(amount, decimals) }))
     .filter(b => b.cents > 0)
     .sort((a, b) => b.cents - a.cents);
 
@@ -196,7 +190,7 @@ export function calculateSettlements(
     settlements.push({
       from_user_id: debtor.id,
       to_user_id: creditor.id,
-      amount: fromCents(settle),
+      amount: fromCents(settle, decimals),
     });
 
     debtor.cents += settle;

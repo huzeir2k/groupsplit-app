@@ -9,6 +9,7 @@ import { colors, common } from '@/src/theme';
 import { SettlementDetail, Transaction } from '@/src/types';
 import { calculateSettlements, formatCurrency, formatDate, generateId } from '@/src/utils/calculations';
 import { confirmAction } from '@/src/utils/alerts';
+import { getDecimals } from '@/src/utils/currencies';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -22,7 +23,8 @@ export default function SettleUpScreen() {
   // "You" reads oddly mid-sentence ("Sam paid You")
   const objectName = (id: string) => (nameOf(id) === 'You' ? 'you' : nameOf(id));
 
-  const suggestions = useMemo(() => calculateSettlements(balances), [balances]);
+  const decimals = getDecimals(group?.currency);
+  const suggestions = useMemo(() => calculateSettlements(balances, decimals), [balances, decimals]);
 
   if (!group) {
     return (

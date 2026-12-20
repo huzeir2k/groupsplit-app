@@ -1,6 +1,7 @@
+import { useCurrentGroup, useCurrentUser } from '@/src/hooks';
 import { colors } from '@/src/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -13,6 +14,12 @@ function tabIcon(name: IconName) {
 }
 
 export default function TabsLayout() {
+  const currentUser = useCurrentUser();
+  const group = useCurrentGroup();
+
+  // Covers opening a tab's URL directly before setup is finished
+  if (!currentUser || !group) return <Redirect href="/onboarding" />;
+
   return (
     <Tabs
       screenOptions={{

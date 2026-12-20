@@ -15,7 +15,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function MembersScreen() {
-  const { state, saveUser, addMembership, removeMembership } = useApp();
+  const { state, addMember, removeMembership } = useApp();
   const group = useCurrentGroup();
   const members = useGroupMembers();
   const memberships = useGroupMemberships();
@@ -44,26 +44,19 @@ export default function MembersScreen() {
       return;
     }
 
+    const now = new Date().toISOString();
+    const user: User = { id: generateId(), name, is_offline: true, created_at: now };
+    const membership: Membership = {
+      id: generateId(),
+      user_id: user.id,
+      group_id: group.id,
+      role: 'member',
+      joined_at: now,
+    };
+
     setLoading(true);
-    try {
-      const now = new Date().toISOString();
-      const user: User = { id: generateId(), name, is_offline: true, created_at: now };
-      const membership: Membership = {
-        id: generateId(),
-        user_id: user.id,
-        group_id: group.id,
-        role: 'member',
-        joined_at: now,
-      };
-      await saveUser(user);
-      await addMembership(membership);
-      setNewName('');
-    } catch (error) {
-      showAlert('Error', 'Failed to add member. Please try again.');
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
+    if (await addMember(user, membership)) setNewName('');
+    setLoading(false);
   };
 
   const isInvolved = (userId: string) => {
