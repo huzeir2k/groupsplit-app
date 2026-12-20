@@ -76,6 +76,11 @@ export const common = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.surface,
   },
+  fieldError: {
+    marginTop: 6,
+    fontSize: 14,
+    color: colors.negative,
+  },
   button: {
     backgroundColor: colors.primary,
     paddingVertical: 12,

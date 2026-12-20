@@ -1,7 +1,7 @@
 import CreateGroupForm from '@/components/CreateGroupForm';
 import { useApp, useUserGroups } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
-import { router } from 'expo-router';
+import { goBackOr } from '@/src/utils/navigation';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
@@ -13,7 +13,7 @@ export default function GroupsScreen() {
     Object.values(state.memberships).filter(m => m.group_id === groupId).length;
 
   const selectGroup = async (groupId: string) => {
-    if (await setCurrentGroup(groupId)) router.back();
+    if (await setCurrentGroup(groupId)) goBackOr('/(tabs)/dashboard');
   };
 
   return (
@@ -41,7 +41,7 @@ export default function GroupsScreen() {
       </View>
 
       <Text style={common.sectionTitle}>New group</Text>
-      <CreateGroupForm submitLabel="Create and switch" onCreated={() => router.back()} />
+      <CreateGroupForm submitLabel="Create and switch" onCreated={() => goBackOr('/(tabs)/dashboard')} />
     </ScrollView>
   );
 }

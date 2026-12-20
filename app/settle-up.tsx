@@ -7,14 +7,16 @@ import {
 } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { SettlementDetail, Transaction } from '@/src/types';
-import { calculateSettlements, formatCurrency, formatDate, generateId } from '@/src/utils/calculations';
+import { calculateSettlements, formatCurrency, formatDate } from '@/src/utils/calculations';
 import { confirmAction } from '@/src/utils/alerts';
 import { getDecimals } from '@/src/utils/currencies';
+import { getMethodLabel } from '@/src/utils/payments';
+import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function SettleUpScreen() {
-  const { addTransaction } = useApp();
+  const { deleteTransaction } = useApp();
   const group = useCurrentGroup();
   const balances = useGroupBalances();
   const transactions = useGroupTransactions();
@@ -34,26 +36,21 @@ export default function SettleUpScreen() {
     );
   }
 
-  const recordPayment = (s: SettlementDetail) => {
-    const amount = formatCurrency(s.amount, group.currency);
+  const recordPayment = (s?: SettlementDetail) =>
+    router.push({
+      pathname: '/payment',
+      params: s
+        ? { from: s.from_user_id, to: s.to_user_id, amount: s.amount.toFixed(decimals) }
+        : {},
+    });
+
+  const undoPayment = (t: Transaction) =>
     confirmAction(
-      'Record payment',
-      `${nameOf(s.from_user_id)} paid ${objectName(s.to_user_id)} ${amount}?`,
-      'Record',
-      () => {
-        const tx: Transaction = {
-          id: generateId(),
-          group_id: group.id,
-          user_id: s.from_user_id,
-          to_user_id: s.to_user_id,
-          amount: s.amount,
-          method: 'cash',
-          created_at: new Date().toISOString(),
-        };
-        addTransaction(tx);
-      }
+      'Undo payment',
+      `Remove the payment of ${formatCurrency(t.amount, group.currency)} from ${objectName(t.user_id)} to ${objectName(t.to_user_id)}?`,
+      'Undo payment',
+      () => deleteTransaction(t.id)
     );
-  };
 
   return (
     <ScrollView style={common.screen} contentContainerStyle={common.content}>
@@ -81,6 +78,13 @@ export default function SettleUpScreen() {
         <Text style={common.emptyText}>Everyone is settled up 🎉</Text>
       )}
 
+      <TouchableOpacity
+        style={[common.secondaryButton, { marginBottom: 16 }]}
+        onPress={() => recordPayment()}
+      >
+        <Text style={common.secondaryButtonText}>Record another payment</Text>
+      </TouchableOpacity>
+
       <Text style={common.sectionTitle}>Payment history</Text>
       {transactions.length > 0 ? (
         <View style={common.card}>
@@ -90,11 +94,19 @@ export default function SettleUpScreen() {
                 <Text style={common.rowTitle}>
                   {nameOf(t.user_id)} paid {objectName(t.to_user_id)}
                 </Text>
-                <Text style={common.rowSubtitle}>{formatDate(t.created_at)}</Text>
+                <Text style={common.rowSubtitle}>
+                  {formatDate(t.created_at)} · {getMethodLabel(t.method)}
+                </Text>
+                {t.note ? <Text style={common.rowSubtitle}>{t.note}</Text> : null}
               </View>
-              <Text style={[common.rowValue, { color: colors.positive }]}>
-                {formatCurrency(t.amount, group.currency)}
-              </Text>
+              <View style={styles.historyRight}>
+                <Text style={[common.rowValue, { color: colors.positive }]}>
+                  {formatCurrency(t.amount, group.currency)}
+                </Text>
+                <TouchableOpacity onPress={() => undoPayment(t)} hitSlop={10}>
+                  <Text style={styles.undo}>Undo</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           ))}
         </View>
@@ -111,6 +123,16 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: colors.negative,
     marginTop: 2,
+  },
+  historyRight: {
+    alignItems: 'flex-end',
+    marginLeft: 12,
+    gap: 4,
+  },
+  undo: {
+    color: colors.negative,
+    fontSize: 14,
+    fontWeight: '600',
   },
   recordButton: {
     paddingHorizontal: 16,

@@ -1,4 +1,5 @@
-import PickerModal from '@/components/PickerModal';
+import AmountField from '@/components/AmountField';
+import SelectField from '@/components/SelectField';
 import { useCurrentUser } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { Expense, Group, Split, SplitType, User } from '@/src/types';
@@ -65,7 +66,6 @@ export default function ExpenseForm({
   const [splitType, setSplitType] = useState<SplitType>(initialExpense?.split_type ?? 'equal');
   const [included, setIncluded] = useState<Set<string>>(initialIncluded);
   const [values, setValues] = useState<Record<string, string>>(initialValues);
-  const [showPayerPicker, setShowPayerPicker] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const symbol = getCurrencySymbol(group.currency);
@@ -171,36 +171,25 @@ export default function ExpenseForm({
         />
       </View>
 
-      <View>
-        <Text style={common.label}>Amount ({group.currency})</Text>
-        <View style={styles.currencyInput}>
-          <Text style={styles.currencySymbol}>{symbol}</Text>
-          <TextInput
-            style={styles.currencyField}
-            placeholder={decimals === 0 ? '0' : '0.00'}
-            placeholderTextColor={colors.textFaint}
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            editable={!loading}
-          />
-        </View>
-        {amount.trim() && amountError ? <Text style={styles.fieldError}>{amountError}</Text> : null}
-      </View>
+      <AmountField
+        currency={group.currency}
+        value={amount}
+        onChangeText={setAmount}
+        error={amountError}
+        editable={!loading}
+      />
 
-      <View>
-        <Text style={common.label}>Paid By</Text>
-        <TouchableOpacity
-          style={styles.selector}
-          onPress={() => setShowPayerPicker(true)}
-          disabled={loading}
-        >
-          <Text style={styles.selectorText}>
-            {payer ? (payer.id === currentUser?.id ? `${payer.name} (you)` : payer.name) : 'Select a member'}
-          </Text>
-          <Text style={{ fontSize: 14, color: colors.textFaint }}>▼</Text>
-        </TouchableOpacity>
-      </View>
+      <SelectField<User>
+        label="Paid By"
+        placeholder="Select a member"
+        pickerTitle="Who paid?"
+        items={members}
+        keyOf={m => m.id}
+        labelOf={m => (m.id === currentUser?.id ? `${m.name} (you)` : m.name)}
+        selectedKey={paidBy}
+        onSelect={m => setPaidBy(m.id)}
+        disabled={loading}
+      />
 
       <View>
         <Text style={common.label}>Split</Text>
@@ -276,17 +265,6 @@ export default function ExpenseForm({
       >
         <Text style={common.buttonText}>{loading ? 'Saving...' : submitLabel}</Text>
       </TouchableOpacity>
-
-      <PickerModal<User>
-        visible={showPayerPicker}
-        title="Who paid?"
-        items={members}
-        keyOf={m => m.id}
-        labelOf={m => (m.id === currentUser?.id ? `${m.name} (you)` : m.name)}
-        selectedKey={paidBy}
-        onSelect={m => setPaidBy(m.id)}
-        onClose={() => setShowPayerPicker(false)}
-      />
     </View>
   );
 }
@@ -294,34 +272,6 @@ export default function ExpenseForm({
 const styles = StyleSheet.create({
   form: {
     gap: 16,
-  },
-  currencyInput: {
-    ...StyleSheet.flatten(common.input),
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 0,
-  },
-  currencySymbol: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.textMuted,
-    marginRight: 6,
-  },
-  currencyField: {
-    flex: 1,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: colors.text,
-  },
-  selector: {
-    ...StyleSheet.flatten(common.input),
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  selectorText: {
-    fontSize: 16,
-    color: colors.text,
   },
   segmented: {
     flexDirection: 'row',
@@ -396,11 +346,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'right',
     color: colors.text,
-  },
-  fieldError: {
-    marginTop: 6,
-    fontSize: 14,
-    color: colors.negative,
   },
   splitError: {
     marginTop: 8,

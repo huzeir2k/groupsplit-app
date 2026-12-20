@@ -75,11 +75,12 @@ export default function DashboardScreen() {
         </View>
 
         <TouchableOpacity
-          style={[common.button, !anyoneOwes && common.buttonDisabled, { marginBottom: 16 }]}
+          style={[anyoneOwes ? common.button : common.secondaryButton, { marginBottom: 16 }]}
           onPress={() => router.push('/settle-up')}
-          disabled={!anyoneOwes}
         >
-          <Text style={common.buttonText}>{anyoneOwes ? 'Settle Up' : 'Everyone is settled up'}</Text>
+          <Text style={anyoneOwes ? common.buttonText : common.secondaryButtonText}>
+            {anyoneOwes ? 'Settle Up' : 'Payment history'}
+          </Text>
         </TouchableOpacity>
 
         <Text style={common.sectionTitle}>Balances</Text>

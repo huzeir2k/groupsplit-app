@@ -4,15 +4,10 @@ import { common } from '@/src/theme';
 import { Expense, Split } from '@/src/types';
 import { confirmAction } from '@/src/utils/alerts';
 import { formatDate } from '@/src/utils/calculations';
-import { router, useLocalSearchParams } from 'expo-router';
+import { goBackOr } from '@/src/utils/navigation';
+import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-/** There is nothing to go back to when the page was opened directly by URL */
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/(tabs)/expenses');
-}
 
 export default function EditExpenseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,13 +27,13 @@ export default function EditExpenseScreen() {
 
   const handleSubmit = async (updated: Expense, newSplits: Split[]) => {
     const saved = await saveExpenseWithSplits(updated, newSplits);
-    if (saved) goBack();
+    if (saved) goBackOr('/(tabs)/expenses');
     return saved;
   };
 
   const handleDelete = () => {
     confirmAction('Delete expense', `Delete "${expense.title}"? This can't be undone.`, 'Delete', async () => {
-      if (await deleteExpense(expense.id)) goBack();
+      if (await deleteExpense(expense.id)) goBackOr('/(tabs)/expenses');
     });
   };
 

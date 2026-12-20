@@ -72,7 +72,7 @@ export default function MembersScreen() {
     if (isInvolved(member.id)) {
       showAlert(
         "Can't remove member",
-        `${member.name} is part of existing expenses or payments. Delete or edit those first.`
+        `${member.name} is part of existing expenses or payments. Delete or undo those first.`
       );
       return;
     }

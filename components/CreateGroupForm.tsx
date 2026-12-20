@@ -1,4 +1,4 @@
-import PickerModal from '@/components/PickerModal';
+import SelectField from '@/components/SelectField';
 import { useApp } from '@/src/hooks';
 import { colors, common } from '@/src/theme';
 import { Group, Membership } from '@/src/types';
@@ -20,10 +20,7 @@ export default function CreateGroupForm({ submitLabel = 'Create Group', onCreate
   const { state, createGroup } = useApp();
   const [groupName, setGroupName] = useState('');
   const [currency, setCurrency] = useState('USD');
-  const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  const selected = CURRENCIES.find(c => c.code === currency);
 
   const handleCreate = async () => {
     const name = groupName.trim();
@@ -76,15 +73,17 @@ export default function CreateGroupForm({ submitLabel = 'Create Group', onCreate
         />
       </View>
 
-      <View>
-        <Text style={common.label}>Currency</Text>
-        <TouchableOpacity style={styles.selector} onPress={() => setShowCurrencyModal(true)}>
-          <Text style={styles.selectorText}>
-            {selected ? `${selected.code} - ${selected.name}` : currency}
-          </Text>
-          <Text style={{ fontSize: 14, color: colors.textFaint }}>▼</Text>
-        </TouchableOpacity>
-      </View>
+      <SelectField<Currency>
+        label="Currency"
+        placeholder="Select a currency"
+        pickerTitle="Select Currency"
+        items={CURRENCIES}
+        keyOf={c => c.code}
+        labelOf={c => `${c.code} - ${c.name}`}
+        selectedKey={currency}
+        onSelect={c => setCurrency(c.code)}
+        disabled={loading}
+      />
 
       <TouchableOpacity
         style={[common.button, loading && common.buttonDisabled]}
@@ -93,17 +92,6 @@ export default function CreateGroupForm({ submitLabel = 'Create Group', onCreate
       >
         <Text style={common.buttonText}>{loading ? 'Creating...' : submitLabel}</Text>
       </TouchableOpacity>
-
-      <PickerModal<Currency>
-        visible={showCurrencyModal}
-        title="Select Currency"
-        items={CURRENCIES}
-        keyOf={c => c.code}
-        labelOf={c => `${c.symbol} ${c.code} - ${c.name}`}
-        selectedKey={currency}
-        onSelect={c => setCurrency(c.code)}
-        onClose={() => setShowCurrencyModal(false)}
-      />
     </View>
   );
 }
@@ -111,15 +99,5 @@ export default function CreateGroupForm({ submitLabel = 'Create Group', onCreate
 const styles = StyleSheet.create({
   form: {
     gap: 16,
-  },
-  selector: {
-    ...StyleSheet.flatten(common.input),
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  selectorText: {
-    fontSize: 16,
-    color: colors.text,
   },
 });

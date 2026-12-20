@@ -30,6 +30,10 @@ export default function RootLayout() {
             options={{ headerShown: true, title: 'Settle Up', presentation: 'modal' }}
           />
           <Stack.Screen
+            name="payment"
+            options={{ headerShown: true, title: 'Record Payment', presentation: 'modal' }}
+          />
+          <Stack.Screen
             name="groups"
             options={{ headerShown: true, title: 'Your Groups', presentation: 'modal' }}
           />

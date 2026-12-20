@@ -55,6 +55,7 @@ interface AppContextType {
   saveExpenseWithSplits: (expense: Expense, splits: Split[]) => Promise<boolean>;
   deleteExpense: (expenseId: string) => Promise<boolean>;
   addTransaction: (transaction: Transaction) => Promise<boolean>;
+  deleteTransaction: (transactionId: string) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -105,6 +106,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     deleteExpense: expenseId =>
       save({ clearSplitsOf: [expenseId], remove: { expenses: [expenseId] } }),
     addTransaction: transaction => save({ put: { transactions: [transaction] } }),
+    deleteTransaction: transactionId => save({ remove: { transactions: [transactionId] } }),
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
