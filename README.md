@@ -1,5 +1,7 @@
 # GroupSplit
 
+[![CI](https://github.com/huzeir2k/groupsplit-app/actions/workflows/ci.yml/badge.svg)](https://github.com/huzeir2k/groupsplit-app/actions/workflows/ci.yml)
+
 Split shared expenses with housemates, trips or any group. Add the people you share costs with, log who paid for what, and GroupSplit works out who owes whom.
 
 - Equal, exact-amount or percentage splits, among everyone or just some members
